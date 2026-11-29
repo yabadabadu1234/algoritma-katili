@@ -56,7 +56,7 @@ Bu belge, *"Algoritmayı Kim Öldürdü?"* oyununu "sınav yapan öğretmen / ta
 47. [x] **Klavye kısayolları yardımının dedektif masası diliyle yazılması** — *Neden:* Tutarlı ses tonu korur. *Yer:* `js/main.js`.
 48. [x] **Dedektif notu yer tutucusunun "Saha notu ekle…" olması** — *Neden:* Kişisel defter hissini artırır. *Yer:* `js/main.js`.
 49. [x] **Şüpheli işaret düğmelerinin ("Şüpheli / Temiz / Belirsiz") etiketlenmesi** — *Neden:* Oyuncunun kendi şüphesini görselleştirir. *Yer:* `js/main.js`.
-50. [x] **İngilizce (`en`) sözlüğün de aynı müşteri-dedektif tonuna güncellenmesi** — *Neden:* Çift dilli tutarlılığı korur. *Yer:* `js/i18n.js`.
+50. [ ] **İngilizce (`en`) sözlüğün de aynı müşteri-dedektif tonuna güncellenmesi** — *Durum:* GOREV4 ile kaldırıldı (arayüz yalnız Türkçe).
 
 ## Bölüm 3: Vaka 1 (Pusula Teknoloji) — Derinleştirilmiş Hikâye ve Deliller (#51–#75)
 51. [x] **Vaka 1 özetinin Emre Karahan'ın birinci tekil çağrısına dönüştürülmesi** — *Neden:* İlk vakada doğrudan mağdurun sesiyle başlar. *Yer:* `data/case1.json`.

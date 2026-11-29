@@ -38,7 +38,7 @@ js/features.js        kriz özellik bayrakları, zorluk düzeyleri, URL parametr
 js/storage.js         bozuk JSON kurtarma, kota koruması, anahtarsız yedekleme
 js/stats.js           analizsiz yerel istatistikler ve başarım rozetleri
 js/export.js          Markdown, JSON ve pano rapor dışa aktarıcıları
-js/i18n.js            merkezi Türkçe/İngilizce sözlük ve Intl biçimlendirme
+js/i18n.js            merkezi Türkçe metin sözlüğü ve biçimlendirme yardımcıları
 js/main.js            ana arayüz ve olay delegasyonu
 js/editor.js          vaka editörü arayüzü
 data/case1.json       Vaka 1: Lansman Sabahı

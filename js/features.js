@@ -45,7 +45,6 @@ export function parseUrlOverrides(search = "") {
   if (!search) return out;
   const p = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
   if (p.has("case")) out.caseId = p.get("case");
-  if (p.has("lang")) out.lang = p.get("lang");
   if (p.has("diff") && DIFFICULTIES[p.get("diff")]) out.difficulty = p.get("diff");
   if (p.has("ai")) {
     const v = p.get("ai").toLowerCase();

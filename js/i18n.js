@@ -1,6 +1,4 @@
-/* Uluslararasılaştırma (i18n) katmanı:
-   - Varsayılan dil Türkçe (tr), ikinci dil İngilizce (en).
-   - Müvekkil–Dedektif ilişkisi tonunda tüm arayüz metinleri. */
+/* Türkçe arayüz metinleri sözlüğü ve biçimlendirme yardımcıları. */
 
 export const MESSAGES = {
   tr: {
@@ -123,152 +121,17 @@ export const MESSAGES = {
     "settings.save": "Kaydet",
     "settings.saved": "Ayarlar kaydedildi.",
   },
-  en: {
-    "app.title": "Detective Desk",
-    "app.subtitle": "External Investigation Dossier",
-    "nav.skip": "Skip to content",
-    "nav.how": "Client Briefing",
-    "nav.settings": "Settings",
-    "nav.stats": "Career Log",
-    "nav.editor": "Case Editor",
-    "nav.shortcuts": "Shortcuts (?)",
-    "nav.close": "Close",
-    "tab.case": "Dossier",
-    "tab.archive": "Files",
-    "tab.interrogate": "Interviews",
-    "tab.board": "Board",
-    "tab.timeline": "Chronology",
-    "status.aiOff": "AI Off (Offline Ready)",
-    "status.aiOn": "AI On (Tone)",
-    "status.progress": "Dossier: {disc}/{total} Files · {ded}/{dedTotal} Links",
-    "dispatch.label": "Client Line",
-    "dispatch.early": "The client is waiting: inspect the files and interview the team.",
-    "dispatch.unlocked": "A new document was uncovered — compare it with the other records.",
-    "dispatch.contradiction": "A contradiction between testimony and logs was caught!",
-    "dispatch.ready": "Your evidence chain is ready; deliver your report to the client.",
-    "diff.caylak": "Open Inquiry",
-    "diff.dedektif": "Standard Inquiry",
-    "diff.basmufettis": "Strict Audit",
-    "badge.first.title": "First Client",
-    "badge.first.desc": "Proved the culprit and root cause for a client in crisis.",
-    "badge.perfect.title": "Ironclad Case",
-    "badge.perfect.desc": "Delivered a dossier with 95%+ strength.",
-    "badge.contradiction.title": "Lie Detector",
-    "badge.contradiction.desc": "Caught a contradiction between testimony and system logs.",
-    "badge.nohint.title": "Solo Investigator",
-    "badge.nohint.desc": "Closed a case at 85%+ strength without consulting the client.",
-    "badge.three.title": "Trusted Detective",
-    "badge.three.desc": "Resolved at least 3 different client crises at 70%+ strength.",
-    "case.summary": "Client's Account",
-    "case.goal": "What the Client Needs:",
-    "case.stakes": "Stakes:",
-    "case.hunch": "Initial Hunch:",
-    "case.blindSpot": "Blind Spot:",
-    "case.strictness": "Inquiry strictness:",
-    "case.newCall": "New Call",
-    "case.submit": "Deliver Report to Client ⚖️",
-    "case.reset": "Reset Investigation",
-    "case.hint": "Consult Client ({left} left)",
-    "case.select": "Incoming Client Calls",
-    "board.title": "Corkboard (My Findings)",
-    "board.hint": "Place two files in the slots and connect them. Valid links and contradictions are recorded here.",
-    "board.slotEmpty": "Theory Slot {slot}: Drag a file here or use the “To slot {slot}” button.",
-    "board.remove": "Remove",
-    "board.link": "Record Connection",
-    "board.undo": "Undo",
-    "board.deductions": "Recorded Connections ({count}/{total})",
-    "board.empty": "No connections yet. Try pairing two files that share a timestamp or actor.",
-    "board.miniTitle": "Board Theory:",
-    "board.miniLink": "Connect",
-    "board.miniGo": "Go to Board",
-    "archive.title": "Handed-Over Files & Logs",
-    "archive.hint": "Select a file to inspect its contents. Filter by type or search.",
-    "archive.source": "Source:",
-    "archive.notePlaceholder": "Add field note…",
-    "archive.toEmptySlot": "+ To empty slot",
-    "archive.toSlot": "To slot {slot}",
-    "archive.all": "All",
-    "archive.onlyNew": "New",
-    "archive.onlyUnused": "Unlinked",
-    "archive.searchPlaceholder": "Search files (e.g. timestamp, user, filename)",
-    "archive.empty": "No files match this filter. Try switching to “All”.",
-    "archive.lockedMore": "🔒 {count} more files held by staff. Interview them to uncover these records.",
-    "archive.allUnlocked": "✅ All case files uncovered.",
-    "timeline.title": "Event Chronology",
-    "timeline.hint": "Red dots are moments known to the client; blue dots are verified files ({pct}% uncovered).",
-    "interrogate.title": "Interview Room",
-    "interrogate.hint": "As an external investigator, interview staff members. Some files only surface with the right question.",
-    "interrogate.markLabel": "Tag:",
-    "interrogate.markClear": "Clear",
-    "interrogate.markSuspect": "Prime Suspect",
-    "interrogate.markWatch": "Watch",
-    "interrogate.markCleared": "Cleared",
-    "interrogate.contradiction": "Contradiction Caught:",
-    "interrogate.mayHide": "May hold a file",
-    "interrogate.requires": "Inspect {reqs} first",
-    "interrogate.you": "Detective (You)",
-    "interrogate.emptyLog": "Interview log is empty. Choose a question above.",
-    "interrogate.questions": "Questions ({asked}/{total})",
-    "interrogate.thinking": "{name} is gathering their thoughts…",
-    "report.title": "Final Investigation Report to Client",
-    "report.intro": "Dear {name}, based on my independent investigation, here are my findings.",
-    "report.warnFew": "⚠️ You only recorded {count} connections on the board. The client needs at least 3 linked clues to act on this.",
-    "report.q1": "1) Person responsible for the incident",
-    "report.q2": "2) Root cause of the incident",
-    "report.q3": "3) Evidence files placed on the client's desk",
-    "report.q4": "4) Assurance given to the client",
-    "report.confLow": "Preliminary finding — further review needed",
-    "report.confMed": "Strong conviction — action can be initiated",
-    "report.confHigh": "Solid proof — ready for board & legal review",
-    "report.submitBtn": "Deliver Report to Client",
-    "report.resultTitle": "Client Reaction & Case Summary",
-    "report.strength": "Dossier Strength",
-    "report.culprit": "Responsible",
-    "report.cause": "Root Cause",
-    "report.reqEv": "Core Evidence",
-    "report.supLinks": "Support / Links",
-    "report.decoyHints": "Noise / Consults",
-    "report.verified": "✓ Verified",
-    "report.mismatch": "✗ Mismatch",
-    "report.evImpact": "Impact of Submitted Files:",
-    "report.behindScenes": "Behind the Scenes: What Really Happened?",
-    "report.chronology": "Event Chronology",
-    "report.yourReport": "Your report:",
-    "report.retry": "Revise Report",
-    "report.exportMd": "Official Report (.md)",
-    "report.exportJson": "Download JSON",
-    "report.copy": "Copy Summary",
-    "report.print": "Print / PDF",
-    "settings.title": "Settings",
-    "settings.save": "Save",
-    "settings.saved": "Settings saved.",
-  },
 };
 
-let currentLang = "tr";
-
-export function setLang(lang) {
-  currentLang = MESSAGES[lang] ? lang : "tr";
-  if (typeof document !== "undefined" && document.documentElement) {
-    document.documentElement.lang = currentLang;
-    document.documentElement.dir = "ltr";
-  }
-  return currentLang;
-}
-
-export function getLang() {
-  return currentLang;
-}
-
 export function t(key, params = {}) {
-  const dict = MESSAGES[currentLang] || MESSAGES.tr;
-  const template = dict[key] ?? MESSAGES.tr[key] ?? key;
+  const dict = MESSAGES.tr;
+  const template = dict[key] ?? key;
   return String(template).replace(/\{(\w+)\}/g, (_, name) => (name in params ? String(params[name]) : `{${name}}`));
 }
 
 export function formatNumber(n) {
   try {
-    return new Intl.NumberFormat(currentLang === "en" ? "en-US" : "tr-TR").format(n);
+    return new Intl.NumberFormat("tr-TR").format(n);
   } catch {
     return String(n);
   }

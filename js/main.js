@@ -4,7 +4,7 @@ import { DEFAULT_FLAGS, DIFFICULTIES, mergeFlags, parseUrlOverrides } from "./fe
 import { createStorage } from "./storage.js";
 import { BADGES, emptyStats, recordRun, summarizeStats } from "./stats.js";
 import { reportToClipboardText, reportToJson, reportToMarkdown } from "./export.js";
-import { formatDuration, getLang, setLang, t } from "./i18n.js";
+import { formatDuration, t } from "./i18n.js";
 
 const $ = (s, k = document) => k.querySelector(s);
 const $$ = (s, k = document) => [...k.querySelectorAll(s)];
@@ -15,10 +15,9 @@ const urlOv = parseUrlOverrides(typeof location !== "undefined" ? location.searc
 
 const VARSAYILAN_AYAR = {
   ai: false, key: "", model: "gemini-2.5-flash", timeout: 8, delay: 0.6,
-  theme: "auto", font: "normal", lang: "tr",
+  theme: "auto", font: "normal",
 };
 let ayar = { ...VARSAYILAN_AYAR, ...depo.read("ak.ayar", {}), ...(urlOv.settings || {}) };
-if (urlOv.lang) ayar.lang = urlOv.lang;
 let flags = mergeFlags(depo.read("ak.flags", {}), urlOv.flags);
 if (urlOv.settings?.ai !== undefined) flags.aiEnabled = urlOv.settings.ai;
 let stats = { ...emptyStats(), ...depo.read("ak.stats", {}) };
@@ -34,7 +33,6 @@ let timerHandle = null;
 let searchDebounce = null;
 
 function applyPreferences() {
-  setLang(ayar.lang || "tr");
   const root = document.documentElement;
   if (flags.highContrast) root.setAttribute("data-theme", "high-contrast");
   else if (ayar.theme && ayar.theme !== "auto") root.setAttribute("data-theme", ayar.theme);
@@ -155,17 +153,7 @@ function cizUst() {
 }
 
 function cizOneriCubugu() {
-  let msg;
-  if (getLang() === "en") {
-    const p = U.game.analyzeProgress();
-    const hasCon = U.game.deductions().some((d) => d.kind === "çelişki");
-    if (p.readyForReport) msg = `${t("dispatch.label")}: ${t("dispatch.ready")}`;
-    else if (hasCon) msg = `${t("dispatch.label")}: ${t("dispatch.contradiction")}`;
-    else if (U.game.state.discovered.length > U.game.c.evidence.filter((e) => !e.locked).length) msg = `${t("dispatch.label")}: ${t("dispatch.unlocked")}`;
-    else msg = `${t("dispatch.label")}: ${t("dispatch.early")}`;
-  } else {
-    msg = U.game.getClientReaction();
-  }
+  const msg = U.game.getClientReaction();
   $("#oneri-cubugu").innerHTML = `<span>💬 ${esc(msg)}</span><a href="editor.html" class="alt" style="color:var(--bilgi)">🛠️ ${esc(t("nav.editor"))}</a>`;
 }
 
@@ -556,10 +544,7 @@ function ayarAc() {
   const secenekler = U.vakaListesi.map((c) => `<option value="${esc(c.id)}" ${U.game.c.id === c.id ? "selected" : ""}>${esc(c.title)}</option>`).join("");
   d.innerHTML = `<form class="d-ic" method="dialog">
     <div class="d-ust"><h2 id="h-ayar">⚙️ ${esc(t("settings.title"))}</h2><button class="dugme ikincil kucuk" type="submit">Kapat</button></div>
-    <div class="satir">
-      <div class="alan" style="flex:1"><label for="a-vaka"><b>Vaka</b></label><select id="a-vaka">${secenekler}</select></div>
-      <div class="alan"><label for="a-dil"><b>Dil</b></label><select id="a-dil"><option value="tr" ${ayar.lang === "tr" ? "selected" : ""}>Türkçe</option><option value="en" ${ayar.lang === "en" ? "selected" : ""}>English</option></select></div>
-    </div>
+    <div class="alan"><label for="a-vaka"><b>Vaka</b></label><select id="a-vaka">${secenekler}</select></div>
     <div class="satir">
       <div class="alan" style="flex:1"><label for="a-tema"><b>Tema</b></label><select id="a-tema">
         <option value="auto" ${ayar.theme === "auto" ? "selected" : ""}>Sistem</option>
@@ -631,7 +616,7 @@ function ayarAc() {
       ...ayar, ai: $("#a-ai").checked, key: $("#a-key").value.trim(),
       model: $("#a-model").value.trim() || VARSAYILAN_AYAR.model,
       timeout: Number($("#a-sure").value) || 8, delay: Math.max(0, Number($("#a-gecikme").value) || 0),
-      theme: $("#a-tema").value, font: $("#a-font").value, lang: $("#a-dil").value,
+      theme: $("#a-tema").value, font: $("#a-font").value,
     };
     flags = {
       ...flags, aiEnabled: ayar.ai, timer: $("#f-timer").checked,

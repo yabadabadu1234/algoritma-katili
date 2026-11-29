@@ -90,15 +90,15 @@ Bu belge, *"Algoritmayı Kim Öldürdü?"* projesi için planlanan, uygulanan ve
 
 ## 8. Uluslararasılaştırma Hazırlığı (#71–#80)
 71. [x] **Merkezi `i18n` sözlüğü (`js/i18n.js`)** — *Neden:* Tüm arayüz metinleri tek yerden yönetilir. *Yer:* `js/i18n.js`. *Doğrulama:* Modül testi.
-72. [x] **İngilizce (`en`) dil paketi ve canlı dil seçici** — *Neden:* Çok dilli hazırlığı kanıtlar, varsayılan Türkçe kalır. *Yer:* `js/i18n.js`, `js/main.js`. *Doğrulama:* Dil değiştirme testi.
-73. [x] **`Intl` tarih/saat/sayı biçimlendirme yardımcıları** — *Neden:* Seçili dile göre sayı ve tarih formatlar. *Yer:* `js/i18n.js`. *Doğrulama:* Birim testi.
-74. [x] **Yer tutucu ve çoğullaştırma desteği (`t()`)** — *Neden:* Dinamik metinlerin düzgün çevrilmesini sağlar. *Yer:* `js/i18n.js`. *Doğrulama:* Birim testi.
+72. [ ] **İngilizce (`en`) dil paketi ve canlı dil seçici** — *Durum:* GOREV4 ile kaldırıldı (arayüz yalnız Türkçe).
+73. [x] **`Intl` sayı biçimlendirme yardımcıları** — *Neden:* Türkçe sayı biçimlendirmesi sağlar. *Yer:* `js/i18n.js`. *Doğrulama:* Birim testi.
+74. [x] **Yer tutucu desteği (`t()`)** — *Neden:* Dinamik Türkçe metinlerin düzgün yerleştirilmesini sağlar. *Yer:* `js/i18n.js`. *Doğrulama:* Birim testi.
 75. [x] **Vaka `lang` özniteliği desteği** — *Neden:* Vaka dosyasının dilini tanır ve gösterir. *Yer:* `data/case*.json`, `js/main.js`. *Doğrulama:* Vaka yükleme kontrolü.
-76. [x] **Dinamik `<html lang>` ve `dir` güncellemesi** — *Neden:* Ekran okuyucuların doğru telaffuz kullanmasını sağlar. *Yer:* `js/main.js`, `js/i18n.js`. *Doğrulama:* DOM kontrolü.
-77. [x] **Güvenli çeviri geri dönüşü (fallback)** — *Neden:* Eksik anahtar olsa bile arayüz boş kalmaz. *Yer:* `js/i18n.js`. *Doğrulama:* Birim testi.
-78. [x] **Mantıksal CSS özellikleri (`margin-inline`, `padding-inline`)** — *Neden:* Farklı yazı yönlerine uyumu kolaylaştırır. *Yer:* `css/style.css`. *Doğrulama:* CSS kontrolü.
-79. [x] **Durum kaybı olmadan anlık dil değişimi** — *Neden:* Oyun ortasında dil değiştirilse bile ilerleme korunur. *Yer:* `js/main.js`. *Doğrulama:* Tarayıcı testi.
-80. [x] **Dil anahtarı tutarlılık testi** — *Neden:* `tr` ve `en` sözlüklerinin eksiksiz eşleştiğini doğrular. *Yer:* `tests/engine.test.mjs`. *Doğrulama:* Test çalıştırma.
+76. [ ] **Dinamik `<html lang>` ve `dir` güncellemesi** — *Durum:* GOREV4 ile kaldırıldı (`<html lang="tr">` sabit).
+77. [x] **Güvenli metin anahtarı geri dönüşü (fallback)** — *Neden:* Eksik anahtar olsa bile arayüz boş kalmaz. *Yer:* `js/i18n.js`. *Doğrulama:* Birim testi.
+78. [x] **Mantıksal CSS özellikleri (`margin-inline`, `padding-inline`)** — *Neden:* Temiz ve modern CSS yerleşimi sağlar. *Yer:* `css/style.css`. *Doğrulama:* CSS kontrolü.
+79. [ ] **Durum kaybı olmadan anlık dil değişimi** — *Durum:* GOREV4 ile kaldırıldı (arayüz yalnız Türkçe).
+80. [ ] **Dil anahtarı tutarlılık testi** — *Durum:* GOREV4 ile kaldırıldı (yalnız Türkçe sözlük kullanılıyor).
 
 ## 9. Vaka Yazarlığı Araçları (#81–#90)
 81. [x] **Vaka Editörü ve Doğrulayıcı sayfası (`editor.html`)** — *Neden:* Kod yazmadan yeni vakalar oluşturulabilmesini sağlar. *Yer:* `editor.html`, `js/editor.js`. *Doğrulama:* Tarayıcıda editör açma.

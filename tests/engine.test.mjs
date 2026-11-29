@@ -7,7 +7,7 @@ import { mergeFlags, parseUrlOverrides } from "../js/features.js";
 import { createStorage } from "../js/storage.js";
 import { emptyStats, recordRun, summarizeStats } from "../js/stats.js";
 import { reportToClipboardText, reportToJson, reportToMarkdown } from "../js/export.js";
-import { MESSAGES, formatDuration, getLang, setLang, t } from "../js/i18n.js";
+import { formatDuration, t } from "../js/i18n.js";
 
 const c = JSON.parse(readFileSync(new URL("../data/case1.json", import.meta.url)));
 const c2 = JSON.parse(readFileSync(new URL("../data/case2.json", import.meta.url)));
@@ -191,14 +191,8 @@ ok("rapor dışa aktarma (Markdown, JSON, pano) geçerli çıktı üretir", () =
   assert.match(txt, /Puan:|Sonuç:/);
 });
 
-ok("i18n sözlükleri (tr ve en) tam eşleşir ve biçimlendirme çalışır", () => {
-  const trKeys = Object.keys(MESSAGES.tr).sort();
-  const enKeys = Object.keys(MESSAGES.en).sort();
-  assert.deepEqual(trKeys, enKeys);
-  setLang("en");
-  assert.equal(getLang(), "en");
-  assert.equal(t("case.hint", { left: 2 }), "Consult Client (2 left)");
-  setLang("tr");
+ok("Türkçe arayüz metinleri ve süre biçimlendirme çalışır", () => {
+  assert.equal(t("case.hint", { left: 2 }), "Müvekkile Danış (2 kaldı)");
   assert.equal(formatDuration(65), "01:05");
 });
 
