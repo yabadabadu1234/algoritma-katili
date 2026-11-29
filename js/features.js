@@ -12,6 +12,9 @@ export const DEFAULT_FLAGS = {
   reducedMotion: false,   // Hareketi azalt
   highContrast: false,    // Yüksek kontrast
   kriz1Timestamp: true,   // Kriz 1 (W-B1): Yanlış zaman damgalı sahte delil denetimi
+  kriz2Expiry: true,      // Kriz 2: Delil geçerlilik süresi ve kanıt kasası
+  kriz2TtlSeconds: 120,   // Demo için ayarlanabilir geçerlilik süresi (varsayılan 2 dk)
+  kriz2VaultCapacity: 3,  // Kanıt kasası kapasitesi
   wk4SameSource: true,    // W-K4: Aynı kaynaktan iki delil uyarısı ve bağımsız doğrulama sayısı
   wk8MidGameReload: true, // W-K8: Oyun ortasında ilerlemeyi koruyarak yeni JSON yükleme
 };
@@ -51,6 +54,18 @@ export function parseUrlOverrides(search = "") {
   if (p.has("kriz1")) {
     const v = p.get("kriz1").toLowerCase();
     out.flags.kriz1Timestamp = v === "1" || v === "true" || v === "on";
+  }
+  if (p.has("kriz2")) {
+    const v = p.get("kriz2").toLowerCase();
+    out.flags.kriz2Expiry = v === "1" || v === "true" || v === "on";
+  }
+  if (p.has("kriz2_ttl")) {
+    const t = Number(p.get("kriz2_ttl"));
+    if (!Number.isNaN(t) && t >= 10) out.flags.kriz2TtlSeconds = Math.min(3600, Math.round(t));
+  }
+  if (p.has("kriz2_cap")) {
+    const c = Number(p.get("kriz2_cap"));
+    if (!Number.isNaN(c) && c >= 1) out.flags.kriz2VaultCapacity = Math.min(10, Math.round(c));
   }
   if (p.has("wk4")) {
     const v = p.get("wk4").toLowerCase();

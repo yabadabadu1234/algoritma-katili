@@ -123,6 +123,7 @@
     },
     {
       "id": "F3", "type": "mesaj", "title": "Vardiya devir mesajı", "timestamp": "00:55",
+      "expirable": true,
       "source": "Nöbet sohbeti arşivi",
       "content": "Tarık: Ben çıkıyorum, audit_ro işini hallettim, başka bir şey yok. İyi geceler.",
       "tags": ["mesaj", "tarik", "vardiya"]
@@ -141,6 +142,7 @@
     },
     {
       "id": "F6", "type": "mesaj", "title": "Paylaşımlı pano bağlantısı", "timestamp": "00:05", "locked": true,
+      "expirable": true,
       "source": "Tarık'ın görüşmede kabul ettiği wiki taslağı",
       "content": "Denetim geçici anahtarı (audit_ro): mfin_live_99482a... (Not: bu sayfa genel test panosuna açık kaldı)",
       "tags": ["anahtar", "pano", "tarik"]
@@ -153,6 +155,7 @@
     },
     {
       "id": "F8", "type": "ekran görüntüsü", "title": "Sabah aktif anahtarlar listesi", "timestamp": "08:15", "locked": true,
+      "expirable": true,
       "source": "IAM Konsolu anlık görüntüsü",
       "content": "key: audit_ro | owner: tarik | created: 23:40 | revoked: HAYIR (hâlâ aktif!)",
       "tags": ["iam", "tarik", "yetki"]

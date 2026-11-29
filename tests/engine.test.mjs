@@ -337,4 +337,32 @@ ok("W-K8: oyun ortasında güncel JSON yüklenince ilerleme korunur, düşenler 
   assert.equal(g.state.notes.E2, "önemli not");
 });
 
+ok("Kriz 2: süresi dolan delil silinmez arşivlenir, kanıt kasası korur, arşivden geri getirilebilir", () => {
+  const g = new Game(c);
+  // E3 ve E5 süreli (expirable: true); E3'ü kasaya al, E5'i kasaya alma:
+  const v1 = g.toggleVault("E3", 2);
+  assert.equal(v1.ok, true);
+  assert.equal(v1.inVault, true);
+
+  // Kasa kapasitesi (2) aşılınca reddedilir:
+  g.toggleVault("E1", 2);
+  const vFull = g.toggleVault("E5", 2);
+  assert.equal(vFull.ok, false);
+
+  // 60 saniye aktif oturum ilerlet (TTL = 60 sn):
+  for (let i = 0; i < 60; i++) g.tickExpiry(60, true);
+  assert.equal(g.state.vault.includes("E3"), true);
+  assert.equal(g.evidenceStatus("E3", false, true), "doğrulandı");
+  assert.equal(g.state.archived.includes("E5"), true);
+  assert.equal(g.evidenceStatus("E5", false, true), "arşivlendi");
+  assert.ok(g.visibleEvidence().some((e) => e.id === "E5")); // silinmedi, arşivde görünür
+
+  // Arşivlenen E5 kanıt sayılmaz; geri getirilince yeniden geçerli olur:
+  const rBad = g.submit({ suspectId: "kaan", causeId: "hatali-surum", evidenceIds: ["E2", "E3", "E5", "E6"], confidence: "yüksek", kriz2Active: true });
+  assert.ok(rBad.invalidSelected.includes("E5"));
+  const rest = g.restoreFromArchive("E5");
+  assert.equal(rest.ok, true);
+  assert.equal(g.evidenceStatus("E5", false, true), "doğrulandı");
+});
+
 console.log(`\n${n} sınama geçti.`);

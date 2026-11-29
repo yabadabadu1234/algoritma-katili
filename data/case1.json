@@ -123,6 +123,7 @@
   "evidence": [
     {
       "id": "E1", "type": "e-posta", "title": "Lansman günü dondurma duyurusu", "timestamp": "07:30",
+      "expirable": true,
       "source": "Emre'nin ilettiği şirket e-postası (Selin → Ekip)",
       "content": "Konu: Lansman günü dondurma (freeze)\n\nArkadaşlar, saat 10:00'da yatırımcılar önünde canlıya çıkacağız. 08:00'den itibaren prod'a hiçbir değişiklik girmeyecek. Acil bir şey olursa bana yazın.\n\nSelin",
       "tags": ["e-posta", "dondurma", "selin"]
@@ -136,6 +137,7 @@
     },
     {
       "id": "E3", "type": "sistem logu", "title": "CI: hotfix staging'e birleştirildi", "timestamp": "08:05",
+      "expirable": true,
       "sourceId": "kaynak-kaan-repo",
       "source": "CI/CD otomasyon kaydı",
       "content": "08:05:11 merge hotfix/weights -> staging  [OK]  (tetikleyen: kaan)\n08:05:12 not: sync-config.timer hedefi = prod, sonraki çalışma 08:42",
@@ -151,6 +153,7 @@
     },
     {
       "id": "E5", "type": "sistem logu", "title": "Zamanlayıcı çalıştı: dosya prod'a kopyalandı", "timestamp": "08:42",
+      "expirable": true,
       "source": "sync-config servis kaydı",
       "content": "08:42:00 sync-config.timer tetiklendi\n08:42:00 çalıştıran hesap: svc-sync\n08:42:01 staging/config/ranker.yaml -> prod/config/ranker.yaml kopyalandı (schema_version: 2)\n08:42:01 UYARI: şema doğrulama adımı atlandı (denetleyici kapalı)",
       "tags": ["sync", "svc-sync", "prod", "08:42"]
@@ -181,6 +184,7 @@
     },
     {
       "id": "E10", "type": "ekran görüntüsü", "title": "Yetki tablosu (08:00 itibarıyla)", "timestamp": "08:00", "locked": true,
+      "expirable": true,
       "source": "Mert'in gösterdiği güvenlik paneli",
       "content": "mert      prod: OKUMA     staging: OKUMA\nkaan      prod: YOK       staging: YAZMA\nselin     prod: YOK       staging: YOK\ndeniz     prod: YOK       staging: OKUMA\nsvc-sync  prod: YAZMA     staging: OKUMA   (hizmet hesabı, onay yok)",
       "tags": ["yetki", "svc-sync", "mert"]

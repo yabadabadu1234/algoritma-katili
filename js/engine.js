@@ -154,6 +154,10 @@ export class Game {
       attempts: s ? [...s.attempts] : [],
       notes: s && s.notes ? { ...s.notes } : {},
       weights: s && s.weights ? { ...s.weights } : {},
+      vault: s && Array.isArray(s.vault) ? [...s.vault] : [],
+      archived: s && Array.isArray(s.archived) ? [...s.archived] : [],
+      discoveredAt: s && s.discoveredAt ? { ...s.discoveredAt } : {},
+      activeSec: s && Number.isFinite(s.activeSec) ? s.activeSec : 0,
       suspectMarks: s && s.suspectMarks ? { ...s.suspectMarks } : {},
       hintsUsed: s && Number.isFinite(s.hintsUsed) ? s.hintsUsed : 0,
       difficulty: s && DIFFICULTIES[s.difficulty] ? s.difficulty : "dedektif",
@@ -170,7 +174,7 @@ export class Game {
   lockedCount() { return this.c.evidence.length - this.state.discovered.length; }
   hasAsked(id) { return this.state.asked.includes(id); }
 
-  evidenceStatus(id, kriz1Active = false) {
+  evidenceStatus(id, kriz1Active = false, kriz2Active = false) {
     const e = this.evById.get(id);
     if (!e) return "doğrulandı";
     if (kriz1Active) {
@@ -179,7 +183,64 @@ export class Game {
       if ((this.c.truth?.crisis?.suspectEvidence || []).includes(id)) return "şüpheli";
       if ((this.c.truth?.decoyEvidence || []).includes(id)) return "şüpheli";
     }
+    if (kriz2Active && this.state.archived.includes(id)) return "arşivlendi";
     return e.status || "doğrulandı";
+  }
+
+  vaultCapacity(overrideCap) {
+    return Math.max(1, Number(overrideCap || this.c.vaultCapacity || 3));
+  }
+
+  toggleVault(evId, overrideCap) {
+    const e = this.evById.get(evId);
+    if (!e || !this.state.discovered.includes(evId)) return { ok: false, message: "Bu belge henüz açılmadı." };
+    if (this.state.archived.includes(evId)) return { ok: false, message: "Arşivlenen belgeyi önce geri getirmelisin." };
+    const idx = this.state.vault.indexOf(evId);
+    if (idx >= 0) {
+      this.state.vault.splice(idx, 1);
+      this.state.discoveredAt[evId] = this.state.activeSec;
+      return { ok: true, inVault: false, message: `${evId} kanıt kasasından çıkarıldı.` };
+    }
+    const cap = this.vaultCapacity(overrideCap);
+    if (this.state.vault.length >= cap) {
+      return { ok: false, message: `Kanıt kasası dolu (en fazla ${cap} delil korunabilir). Önce kasadan bir delil çıkar.` };
+    }
+    this.state.vault.push(evId);
+    return { ok: true, inVault: true, message: `${evId} kanıt kasasına alındı; süresi dolmayacak.` };
+  }
+
+  restoreFromArchive(evId) {
+    const idx = this.state.archived.indexOf(evId);
+    if (idx < 0) return { ok: false, message: "Bu belge arşivde değil." };
+    this.state.archived.splice(idx, 1);
+    this.state.discoveredAt[evId] = this.state.activeSec;
+    return { ok: true, message: `${evId} arşivden geri getirildi ve yeniden geçerli sayıldı.` };
+  }
+
+  evidenceRemainingSec(evId, ttlSeconds = 120) {
+    const e = this.evById.get(evId);
+    if (!e || !e.expirable) return null;
+    if (this.state.vault.includes(evId)) return Infinity;
+    if (this.state.archived.includes(evId)) return 0;
+    const start = this.state.discoveredAt[evId] ?? 0;
+    return Math.max(0, ttlSeconds - (this.state.activeSec - start));
+  }
+
+  tickExpiry(ttlSeconds = 120, kriz2Active = false) {
+    if (!kriz2Active || this.state.report) return [];
+    this.state.activeSec += 1;
+    const newlyArchived = [];
+    for (const id of this.state.discovered) {
+      const e = this.evById.get(id);
+      if (!e || !e.expirable) continue;
+      if (this.state.vault.includes(id) || this.state.archived.includes(id)) continue;
+      if (this.state.discoveredAt[id] === undefined) this.state.discoveredAt[id] = 0;
+      if (this.state.activeSec - this.state.discoveredAt[id] >= ttlSeconds) {
+        this.state.archived.push(id);
+        newlyArchived.push(id);
+      }
+    }
+    return newlyArchived;
   }
 
   deductionHasInvalid(ded, kriz1Active = false) {
@@ -222,7 +283,11 @@ export class Game {
     if (!this.hasAsked(dialogueId)) this.state.asked.push(dialogueId);
     this.state.shown[dialogueId] = shownText || d.answer;
     for (const u of d.unlocks || []) {
-      if (!this.state.discovered.includes(u)) { this.state.discovered.push(u); yeni.push(this.evById.get(u)); }
+      if (!this.state.discovered.includes(u)) {
+        this.state.discovered.push(u);
+        this.state.discoveredAt[u] = this.state.activeSec;
+        yeni.push(this.evById.get(u));
+      }
     }
     return { dialogue: d, unlocked: yeni };
   }
@@ -388,12 +453,14 @@ export class Game {
   }
 
   /* Nihaî rapor: tahmin, kanıt ve güven düzeyi; gerekçeli geri bildirim. */
-  submit({ suspectId, causeId, evidenceIds, confidence, kriz1Active = false, wk4Active = false }) {
+  submit({ suspectId, causeId, evidenceIds, confidence, kriz1Active = false, kriz2Active = false, wk4Active = false }) {
     const T = this.c.truth;
     const W = { suspect: 30, cause: 20, required: 30, support: 10, deduction: 10, ...(this.c.scoring || {}) };
     const diff = DIFFICULTIES[this.state.difficulty] || DIFFICULTIES.dedektif;
     const sec = new Set(evidenceIds || []);
-    const invalidSelected = kriz1Active ? [...sec].filter((id) => this.evidenceStatus(id, true) === "geçersiz") : [];
+    const invalidSelected = (kriz1Active || kriz2Active)
+      ? [...sec].filter((id) => ["geçersiz", "arşivlendi"].includes(this.evidenceStatus(id, kriz1Active, kriz2Active)))
+      : [];
     const validSec = new Set([...sec].filter((id) => !invalidSelected.includes(id)));
 
     const kisi = suspectId === T.culpritId;
@@ -633,6 +700,7 @@ export class Game {
     this.state.discovered = this.c.evidence.filter((e) => !e.locked).map((e) => e.id);
     this.state.asked = []; this.state.shown = {}; this.state.deductions = []; this.state.attempts = [];
     this.state.weights = {};
+    this.state.vault = []; this.state.archived = []; this.state.discoveredAt = {}; this.state.activeSec = 0;
     this.state.hintsUsed = 0; this.state.elapsedSec = 0; this.state.report = null;
     this.undoStack = [];
   }

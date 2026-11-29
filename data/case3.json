@@ -128,6 +128,7 @@
     },
     {
       "id": "M4", "type": "sistem logu", "title": "Eğitim boru hattı veri okuma logu", "timestamp": "03:30",
+      "expirable": true,
       "source": "Kubeflow Pipeline kaydı",
       "content": "03:30:05 reading train/inbox/* -> 2 dosya okundu (real_clicks.parquet + synthetic_brandX.parquet)\n03:30:06 brandX oranı: %78",
       "tags": ["pipeline", "veri", "03:30"]
@@ -140,6 +141,7 @@
     },
     {
       "id": "M6", "type": "ekran görüntüsü", "title": "Eğitim sonrası yanlılık raporu", "timestamp": "05:10", "locked": true,
+      "expirable": true,
       "source": "Defne'nin görüşmede açtığı Eval Paneli",
       "content": "UYARI: Top-5 önerilerin %94'ü tek marka (BrandX). Otomatik blok: KAPALI (skip_gate=true).",
       "tags": ["eval", "yanlılık", "uyarı"]
@@ -158,6 +160,7 @@
     },
     {
       "id": "M9", "type": "sistem logu", "title": "CLI komut geçmişi", "timestamp": "02:51", "locked": true,
+      "expirable": true,
       "source": "Bastion Audit kaydı",
       "content": "kerem@bastion:~$ upload-train --dest train/inbox --skip-schema-check synthetic_brandX.parquet",
       "tags": ["cli", "kerem", "yetki"]
