@@ -228,3 +228,8 @@ input[type=text],input[type=password],input[type=number],select{font:inherit;pad
 
 /* Dokunma alani: sorgu odasindaki isaret dugmeleri (telefonda >=44px) */
 .profil .dugme.kucuk{min-height:44px!important;min-width:44px}
+
+/* Telefonda dokunma alanları en az 44 piksel olsun */
+#v-zorluk { min-height: 44px !important; }
+label[for="v-zorluk"], label.secenek { min-height: 44px; display: inline-flex; align-items: center; }
+label.secenek input[type="checkbox"] { min-width: 24px; min-height: 24px; }
