@@ -1,0 +1,220 @@
+{
+  "schema": 1,
+  "id": "lansman-sabahi",
+  "title": "Lansman Sabahı: Öneri Algoritmasını Kim Öldürdü?",
+  "brief": {
+    "company": "Pusula Teknoloji",
+    "date": "Lansman günü",
+    "summary": "Pusula Teknoloji'nin öneri algoritması (ranker-service), saat 10:00'daki büyük lansmandan bir saat evvel, sabah 09:00'da hata vermeye başladı. İzleme kayıtları, saat 08:42'de üretim (prod) yapılandırma dosyasının değiştirildiğini gösteriyor. O sırada ofiste dört kişi var. İlk bakışta suç birine yüklenebilir; fakat kötü niyetli bir müdahale yerine hatalı bir sürüm ya da yanlış yetkilendirme de olabilir.",
+    "goal": "Delilleri birbirine bağla, ifadelerdeki çelişkiyi yakala ve rastgele tahmin yerine kanıta dayalı bir açıklama sun.",
+    "fixed": [
+      { "t": "08:42", "text": "Üretim yapılandırma dosyası (ranker.yaml) değişti." },
+      { "t": "09:00", "text": "Öneri algoritması hata vermeye başladı." },
+      { "t": "10:00", "text": "Lansman (planlanan saat)." }
+    ]
+  },
+  "causes": [
+    { "id": "kotu-niyet", "label": "Kötü niyetli müdahale", "hint": "Biri bilerek sisteme zarar verdi." },
+    { "id": "hatali-surum", "label": "Hatalı sürüm", "hint": "Yanlış ya da uyumsuz bir dosya canlıya ulaştı." },
+    { "id": "yanlis-yetki", "label": "Yanlış yetkilendirme", "hint": "Olmaması gereken bir hesap, olmaması gereken yere yazabildi." },
+    { "id": "veri-hatasi", "label": "Veri hatası", "hint": "Bozuk ya da eski bir veri tablosu yüklendi." }
+  ],
+  "truth": {
+    "culpritId": "kaan",
+    "causeId": "hatali-surum",
+    "requiredEvidence": ["E2", "E3", "E5", "E6"],
+    "supportingEvidence": ["E4", "E10", "E11", "E7"],
+    "decoyEvidence": ["E9", "E12"],
+    "explanation": "Kaan, sabah 07:52'de hotfix'i eski bir şablondan kopyalayarak hazırladı; bu yüzden yapılandırma dosyasının şema sürümü 3'ten 2'ye düştü ve gömme boyutu (embedding_dim) alanı silindi (E2). Hotfix 08:05'te staging'e alındı (E3). Sabah 08:42'de, kimsenin kapatmayı hatırlamadığı zamanlayıcı (sync-config) çalıştı; staging'deki dosyayı, doğrulama adımı kapalı olduğu için olduğu gibi prod'a kopyaladı (E5). Servis 09:00'da şema 3 beklerken 2 buldu ve çöktü (E6). Yani bu bir sabotaj değil, hatalı sürümün yanlış yetkilendirilmiş bir otomasyonla canlıya çıkmasıdır. Mert, zamanlayıcıyı kapatmaya çalıştı fakat yetkisi salt okunurdu (E4, E10); Selin'in dondurma kararı insanlara söylenmiş, makineye işlenmemişti (E1).",
+    "timeline": [
+      { "t": "07:00", "text": "Sabah toplantısı: dondurma ve zamanlayıcının açık olduğu konuşuldu.", "evidence": ["E7"] },
+      { "t": "07:30", "text": "Selin, 08:00'den itibaren dondurma (freeze) ilan etti.", "evidence": ["E1"] },
+      { "t": "07:52", "text": "Kaan, hotfix'i eski şablondan hazırladı; şema 3'ten 2'ye düştü.", "evidence": ["E2"] },
+      { "t": "08:00", "text": "Güvenlik politikasıyla Mert'in prod yetkisi salt okunur yapıldı.", "evidence": ["E10"] },
+      { "t": "08:05", "text": "Hotfix staging'e birleştirildi.", "evidence": ["E3"] },
+      { "t": "08:20", "text": "Mert, zamanlayıcıyı kapatmak için onay istedi; cevap gelmedi.", "evidence": ["E8"] },
+      { "t": "08:41", "text": "Mert zamanlayıcıyı kapatmaya çalıştı, yetki yüzünden reddedildi.", "evidence": ["E4"] },
+      { "t": "08:42", "text": "Zamanlayıcı staging'deki bozuk dosyayı prod'a kopyaladı.", "evidence": ["E5", "E13"] },
+      { "t": "09:00", "text": "Servis şema uyuşmazlığıyla çöktü.", "evidence": ["E6"] }
+    ],
+    "wrongSuspectFeedback": {
+      "mert": "Mert'in 08:41'deki oturumu şüpheli görünür; fakat o oturumda zamanlayıcıyı KAPATMAYA çalıştı ve yetkisi salt okunur olduğu için reddedildi (E4, E10). Dosyayı değiştiren insan eli değil, svc-sync hesabıdır (E5).",
+      "selin": "Selin'in prod yetkisi yoktur (E10) ve hiçbir dosyaya dokunmamıştır. Dondurma kararını ilan etmesi (E1) bir ihmale işaret edebilir ama bozuk dosyanın kaynağı değildir.",
+      "deniz": "Deniz'in 08:15'teki yüklemesi analitik kovasınadır, yapılandırma deposuna değil (E9). Çöken dosyanın şeması, onun CSV'siyle ilgisizdir."
+    }
+  },
+  "suspects": [
+    {
+      "id": "selin",
+      "name": "Selin Aydın",
+      "role": "Ürün Yöneticisi",
+      "emoji": "👩‍💼",
+      "profile": "Lansmanın sorumlusu. Sabah erkenden dondurma (freeze) kararını koyan kişi. Baskı altında, metin ve ekranlarla uğraşıyor.",
+      "traits": ["Kaygılı", "Hızlı karar verir", "Teknik ayrıntıya girmez"],
+      "voice": "Telaşlı, kısa cümleli, suçlayıcı değil ama savunmacı."
+    },
+    {
+      "id": "kaan",
+      "name": "Kaan Demir",
+      "role": "Yazılım Geliştirici",
+      "emoji": "👨‍💻",
+      "profile": "Öneri algoritmasının sahibi. Dün gece ağırlıklarla ilgili bir hata bulup sabaha karşı hotfix hazırlamış.",
+      "traits": ["Hızlı çalışır", "Dikkatsizliğe meyilli", "Hatayı kabul etmekte zorlanır"],
+      "voice": "Kendinden emin, biraz sabırsız, teknik terim kullanır."
+    },
+    {
+      "id": "deniz",
+      "name": "Deniz Koç",
+      "role": "Veri Analisti",
+      "emoji": "📊",
+      "profile": "Ağırlık tablolarını üreten ve izleme panellerini takip eden kişi. Yapılandırma deposuna yazma yetkisi yoktur.",
+      "traits": ["Titiz", "Az konuşur", "Rakamlarla konuşur"],
+      "voice": "Sakin, ölçülü, rakam ve saat vererek konuşur."
+    },
+    {
+      "id": "mert",
+      "name": "Mert Yıldız",
+      "role": "Sistem Yöneticisi",
+      "emoji": "🛠️",
+      "profile": "Sunucuların ve zamanlanmış işlerin sorumlusu. 08:41'de sunucuya girdiği kayıtlarda görünüyor; bu yüzden ilk bakışta en şüpheli kişi o.",
+      "traits": ["Dikkatli", "Savunmaya geçer", "Güvenlik kurallarına bağlı"],
+      "voice": "Gergin ama dürüst, kısa ve net cevap verir."
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1", "type": "e-posta", "title": "Lansman günü dondurma duyurusu", "timestamp": "07:30",
+      "source": "Selin Aydın → Tüm ekip",
+      "content": "Konu: Lansman günü dondurma (freeze)\n\nArkadaşlar, bugün 10:00'da lansman var. 08:00'den itibaren prod'a hiçbir değişiklik girmeyecek. Acil bir durum olursa doğrudan bana yazın.\n\nSelin",
+      "tags": ["e-posta", "dondurma", "selin"]
+    },
+    {
+      "id": "E2", "type": "git kaydı", "title": "Hotfix: ağırlıkları hızlı düzelt", "timestamp": "07:52",
+      "source": "git log -p config/ranker.yaml (dal: hotfix/weights)",
+      "content": "commit a41f9c2\nYazar: kaan\nMesaj: hotfix: öneri ağırlıklarını hızlı düzelt\n\n- schema_version: 3\n+ schema_version: 2\n- embedding_dim: 128\n+ recency_weight: 0.7",
+      "tags": ["git", "kaan", "yapılandırma", "şema"]
+    },
+    {
+      "id": "E3", "type": "sistem logu", "title": "CI: hotfix staging'e birleştirildi", "timestamp": "08:05",
+      "source": "CI/CD kaydı",
+      "content": "08:05:11 merge hotfix/weights -> staging  [OK]  (tetikleyen: kaan)\n08:05:12 not: sync-config.timer hedefi = prod, sonraki çalışma 08:42",
+      "tags": ["ci", "staging", "kaan", "sync"]
+    },
+    {
+      "id": "E4", "type": "sistem logu", "title": "Bastion oturumu: zamanlayıcıyı kapatma girişimi", "timestamp": "08:41",
+      "source": "Bastion sunucusu kimlik doğrulama kaydı",
+      "content": "08:41:02 mert oturum açtı (ofis ağı)\n08:41:37 komut: systemctl disable sync-config.timer\n08:41:37 SONUÇ: Erişim reddedildi (rol: prod-readonly)\n08:41:50 mert oturumu kapattı",
+      "tags": ["ssh", "mert", "yetki", "sync"]
+    },
+    {
+      "id": "E5", "type": "sistem logu", "title": "Zamanlayıcı çalıştı: dosya prod'a kopyalandı", "timestamp": "08:42",
+      "source": "sync-config servis kaydı",
+      "content": "08:42:00 sync-config.timer tetiklendi\n08:42:00 çalıştıran hesap: svc-sync\n08:42:01 staging/config/ranker.yaml -> prod/config/ranker.yaml kopyalandı (schema_version: 2)\n08:42:01 UYARI: şema doğrulama adımı atlandı (denetleyici kapalı)",
+      "tags": ["sync", "svc-sync", "prod", "08:42"]
+    },
+    {
+      "id": "E6", "type": "sistem logu", "title": "ranker-service çöküşü", "timestamp": "09:00",
+      "source": "ranker-service hata kaydı",
+      "content": "09:00:03 KeyError: 'embedding_dim'\n09:00:03 beklenen schema_version: 3, bulunan: 2\n09:00:04 /oner HTTP 500 (hata oranı %100)",
+      "tags": ["hata", "prod", "ranker", "şema"]
+    },
+    {
+      "id": "E7", "type": "toplantı notu", "title": "Sabah toplantısı notları", "timestamp": "07:00", "locked": true,
+      "source": "Ekip toplantı tutanağı",
+      "content": "• Selin: 08:00'den itibaren dondurma olacak.\n• Kaan: Ağırlık hatası için hotfix hazırladım; staging'e atacağım, prod'a atmayacağım.\n• Mert: Güvenlik gereği prod yetkilerimi 08:00'de salt okunur yapacağım. sync-config zamanlayıcısı hâlâ 08:42'ye kurulu; kapatmayı unutmayalım.\n• Deniz: Yeni ağırlık tablosunu analitik kovasına yükleyeceğim; yapılandırmaya dokunmaz.",
+      "tags": ["toplantı", "dondurma", "sync", "yetki"]
+    },
+    {
+      "id": "E8", "type": "e-posta", "title": "Mert'ten Selin'e: zamanlayıcı hâlâ açık", "timestamp": "08:20", "locked": true,
+      "source": "Mert Yıldız → Selin Aydın",
+      "content": "Konu: ACİL: sync-config hâlâ açık\n\nSelin Hanım, staging'de Kaan'ın hotfix'i var ve sync-config 08:42'de bunu prod'a taşıyacak. Kapatmam lazım ama prod yetkim 08:00'den beri salt okunur. Acil yetki onayı verebilir misiniz?\n\nMert",
+      "tags": ["e-posta", "mert", "sync", "yetki"]
+    },
+    {
+      "id": "E9", "type": "ekran görüntüsü", "title": "Deniz'in not defteri çıktısı", "timestamp": "08:15",
+      "source": "Veri analisti not defteri ekranı",
+      "content": "[Hücre 14]\n08:15:09 weights_final.csv -> gs://analitik-kova/ yüklendi (4,2 MB)\n08:15:09 yapılandırma deposuna yazma: YOK (yetki yok)",
+      "tags": ["deniz", "analitik", "csv"]
+    },
+    {
+      "id": "E10", "type": "ekran görüntüsü", "title": "Yetki tablosu (08:00 itibarıyla)", "timestamp": "08:00", "locked": true,
+      "source": "Güvenlik paneli ekran görüntüsü",
+      "content": "mert      prod: OKUMA     staging: OKUMA\nkaan      prod: YOK       staging: YAZMA\nselin     prod: YOK       staging: YOK\ndeniz     prod: YOK       staging: OKUMA\nsvc-sync  prod: YAZMA     staging: OKUMA   (hizmet hesabı, onay yok)",
+      "tags": ["yetki", "svc-sync", "mert"]
+    },
+    {
+      "id": "E11", "type": "mesaj", "title": "Kaan'dan Selin'e sohbet mesajı", "timestamp": "08:50", "locked": true,
+      "source": "Ekip sohbeti",
+      "content": "Selin, ranker 500 veriyor ama benim hotfix'te şemayı değiştirmedim, sadece ağırlıkları düzelttim. O yüzden bende sorun yok bence.",
+      "tags": ["mesaj", "kaan", "şema"]
+    },
+    {
+      "id": "E12", "type": "mesaj", "title": "Selin'den Deniz'e sohbet mesajı", "timestamp": "08:35",
+      "source": "Ekip sohbeti",
+      "content": "Landing sayfasındaki metin düzeltmesi bitti mi? Bugün başka hiçbir şeye bakacak vaktim yok.",
+      "tags": ["mesaj", "selin", "metin"]
+    },
+    {
+      "id": "E13", "type": "ekran görüntüsü", "title": "İzleme paneli: 08:42'deki uyarı", "timestamp": "08:46", "locked": true,
+      "source": "İzleme paneli ekran görüntüsü",
+      "content": "08:00-08:41  hata oranı %0,2\n08:42        UYARI (seviye: bilgi): yapılandırma değişti, schema mismatch\n09:00        hata oranı %100",
+      "tags": ["izleme", "uyarı", "08:42"]
+    }
+  ],
+  "dialogues": [
+    { "id": "selin-1", "suspectId": "selin", "question": "Dondurma (freeze) kararını kime, nasıl duyurdun?",
+      "answer": "07:30'da hepsine e-posta yazdım. 08:00'den sonra prod'a hiçbir şey girmeyecekti. Ama itiraf edeyim, bunu insanlara söyledim; sistemlere işlemek benim aklıma gelmedi.", "unlocks": [] },
+    { "id": "selin-2", "suspectId": "selin", "question": "Sabah toplantısında neler konuşuldu?",
+      "answer": "Herkes kendi işini söyledi. Notları ekliyorum; baktığınızda Mert'in bir zamanlayıcıdan bahsettiğini göreceksiniz. O an önemsememiştim.", "unlocks": ["E7"] },
+    { "id": "selin-3", "suspectId": "selin", "question": "Prod sistemine erişimin var mı?",
+      "answer": "Hayır, ürün yöneticisinin prod yetkisi yok. Ben yalnızca panelleri izlerim. Yetki tablosunda da görürsünüz.", "unlocks": [] },
+    { "id": "selin-4", "suspectId": "selin", "question": "Hata çıkınca aklına ilk kim geldi?",
+      "answer": "Açıkçası Mert. Sunucular onun, 08:41'de de sistemde olduğunu duydum. Ama bu sadece bir sezgi, elimde bir şey yok.", "unlocks": [] },
+    { "id": "kaan-1", "suspectId": "kaan", "question": "Hotfix'te tam olarak neyi değiştirdin?",
+      "answer": "Yalnızca ağırlık değerlerini. Hızlı olsun diye dosyayı eski bir şablondan kopyaladım, gerisine dokunmadım. Gece yarısından beri uyanıktım.", "unlocks": [] },
+    { "id": "kaan-2", "suspectId": "kaan", "question": "Hotfix'i nereye gönderdin?",
+      "answer": "Staging'e. Prod'a zaten yetkim yok, üstüne dondurma da vardı. Canlıya hiç dokunmadım.", "unlocks": [] },
+    { "id": "kaan-3", "suspectId": "kaan", "question": "Hata başlayınca ne yaptın?",
+      "answer": "Selin'e yazdım; bende sorun olmadığını düşündüm. Mesajı hâlâ sohbette duruyor.", "unlocks": ["E11"] },
+    { "id": "kaan-4", "suspectId": "kaan", "question": "sync-config zamanlayıcısını biliyor muydun?",
+      "answer": "Eskiden kalma bir şey sanıyordum. Toplantıda biri anmıştı ama ben dosyayı staging'e atıyorum, prod'a gitmez diye düşündüm.", "unlocks": [] },
+    { "id": "deniz-1", "suspectId": "deniz", "question": "Sabah 08:15 civarı ne yapıyordun?",
+      "answer": "Yeni ağırlık tablosunu (weights_final.csv) analitik kovasına yükledim. Ekran görüntüsü elimde. Yapılandırma deposuna yazma yetkim yok zaten.", "unlocks": [] },
+    { "id": "deniz-2", "suspectId": "deniz", "question": "Yapılandırma dosyasına hiç dokundun mu?",
+      "answer": "Hayır. Ben yalnızca CSV üretirim. Kaan bu tabloyu kendi şablonuna yapıştırmış olabilir, ama şemaya karışmam.", "unlocks": [] },
+    { "id": "deniz-3", "suspectId": "deniz", "question": "İzleme panelinde bir şey fark ettin mi?",
+      "answer": "08:42'de 'schema mismatch' diye bir bilgi seviyesi uyarısı çıkmıştı. Çöküş saydığım şey 09:00'daydı; o yüzden o uyarıya o an bakmadım. Ekranı ekliyorum.", "unlocks": ["E13"] },
+    { "id": "deniz-4", "suspectId": "deniz", "question": "Kimden şüpheleniyorsun?",
+      "answer": "Rakamlara bakarsam hata oranı 08:42'de değil 09:00'da yükseliyor. Bu yüzden dosyanın ne zaman ve nasıl değiştiğine bakardım, kişiye değil.", "unlocks": [] },
+    { "id": "mert-1", "suspectId": "mert", "question": "08:41'de sunucuya neden girdin?",
+      "answer": "Zamanlayıcıyı kapatmaya girdim. Sabah toplantısında unutmayalım demiştik. Kayıtlara bakarsanız komutun reddedildiğini görürsünüz.", "unlocks": [] },
+    { "id": "mert-2", "suspectId": "mert", "question": "Neden kapatamadın?",
+      "answer": "Güvenlik politikası gereği prod yetkilerim 08:00'de salt okunur yapıldı. Komut reddedildi. Yetki tablosunun ekran görüntüsü bende duruyor.", "unlocks": ["E10"] },
+    { "id": "mert-3", "suspectId": "mert", "question": "Birine haber verdin mi?",
+      "answer": "08:20'de Selin Hanım'a acil bir e-posta yazdım, yetki onayı istedim. Cevap gelmedi.", "unlocks": ["E8"] },
+    { "id": "mert-4", "suspectId": "mert", "question": "08:42'de dosyayı sen mi değiştirdin?",
+      "answer": "Hayır. Dosyayı zamanlayıcı kopyaladı, yani svc-sync hesabı. Benim elim değmedi; zaten yazma yetkim yoktu.", "unlocks": [] }
+  ],
+  "deductions": [
+    { "id": "D1", "evidenceIds": ["E3", "E5"], "kind": "ilişki",
+      "finding": "Hotfix 08:05'te staging'e girdi (E3); 08:42'de zamanlayıcı staging'deki dosyayı prod'a taşıdı (E5). Bozuk dosya prod'a böyle ulaştı." },
+    { "id": "D2", "evidenceIds": ["E5", "E6"], "kind": "ilişki",
+      "finding": "08:42'de prod'a düşen dosyanın şema sürümü 2'ydi (E5); servis 09:00'da 3 bekliyordu (E6). Çöküşün doğrudan nedeni budur." },
+    { "id": "D3", "evidenceIds": ["E2", "E3"], "kind": "ilişki",
+      "finding": "Hotfix'te şema 3'ten 2'ye düşmüştü (E2) ve bu dal staging'e birleştirildi (E3). Bozuk dosyanın kaynağı Kaan'ın hotfix'idir." },
+    { "id": "D4", "evidenceIds": ["E4", "E10"], "kind": "ilişki",
+      "finding": "Mert 08:41'de zamanlayıcıyı kapatmaya çalıştı (E4); fakat yetkisi salt okunurdu (E10). Müdahalesi engellenmişti. Kötü niyet yok, tersine bir kapatma girişimi var." },
+    { "id": "D5", "evidenceIds": ["E2", "E11"], "kind": "çelişki",
+      "finding": "Kaan 'şemayı değiştirmedim' diyor (E11) ama kayıtta schema_version 3'ten 2'ye düşmüş (E2). İfade, kayıtla çelişiyor." },
+    { "id": "D6", "evidenceIds": ["E5", "E10"], "kind": "ilişki",
+      "finding": "svc-sync hesabının prod'a yazma yetkisi var ve onay/doğrulama yok (E10); doğrulama adımı da atlandı (E5). Yanlış yetkilendirme kazaya zemin hazırladı." },
+    { "id": "D7", "evidenceIds": ["E1", "E3"], "kind": "çelişki",
+      "finding": "08:00'dan sonra prod'a değişiklik girmeyecekti (E1); ama otomatik zamanlayıcı dondurmayı bilmiyordu ve 08:42'ye ayarlıydı (E3). Kural insana söylenmişti, makineye işlenmemişti." },
+    { "id": "D8", "evidenceIds": ["E7", "E8"], "kind": "ilişki",
+      "finding": "Zamanlayıcının açık olduğu sabah toplantısında biliniyordu (E7); Mert 08:20'de yazıyla uyardı (E8). Uyarı vardı, eylem olmadı." },
+    { "id": "D9", "evidenceIds": ["E8", "E12"], "kind": "ilişki",
+      "finding": "Mert'in acil e-postası (E8) 08:20'deydi; Selin 08:35'te hâlâ metin düzeltmesiyle uğraşıyordu (E12). Uyarı gözden kaçtı: ihmal var, kötü niyet yok." },
+    { "id": "D10", "evidenceIds": ["E5", "E13"], "kind": "ilişki",
+      "finding": "İzleme paneli, 08:42'de yapılandırma değişikliğini 'bilgi' seviyesinde işaretlemişti (E13); bu, E5'teki kopyalama anıyla birebir örtüşür. Alarm vardı, ciddiye alınmadı." }
+  ]
+}

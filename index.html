@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Algoritmayı Kim Öldürdü? Dedektif Masası</title>
+<meta name="description" content="Log, e-posta ve ifadeleri incele; delilleri bağla, çelişkiyi yakala, kanıtla çöz.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🔎%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#ana">İçeriğe geç</a>
+<header class="ust">
+  <div class="marka"><span class="logo" aria-hidden="true">🔎</span>
+    <div><h1 id="vaka-baslik">Dedektif Masası</h1><p class="alt" id="vaka-alt">Algoritmayı Kim Öldürdü?</p></div></div>
+  <div class="ust-sag">
+    <span id="ilerleme" class="rozet" aria-live="polite"></span>
+    <button class="dugme ikincil" id="b-rehber" type="button">Nasıl oynanır?</button>
+    <button class="dugme ikincil" id="b-ayar" type="button">Ayarlar</button>
+  </div>
+</header>
+
+<main id="ana" class="masa" tabindex="-1">
+  <div class="kol" id="k-sol">
+    <section class="panel" id="p-vaka" data-panel="vaka" aria-labelledby="h-vaka"></section>
+    <section class="panel" id="p-sorgu" data-panel="sorgu" aria-labelledby="h-sorgu"></section>
+  </div>
+  <div class="kol" id="k-orta">
+    <section class="panel" id="p-pano" data-panel="pano" aria-labelledby="h-pano"></section>
+    <section class="panel" id="p-arsiv" data-panel="arsiv" aria-labelledby="h-arsiv"></section>
+  </div>
+  <div class="kol" id="k-sag">
+    <section class="panel" id="p-zaman" data-panel="zaman" aria-labelledby="h-zaman"></section>
+  </div>
+</main>
+
+<nav class="sekmeler" aria-label="Bölümler">
+  <button type="button" data-sekme="vaka">Vaka</button>
+  <button type="button" data-sekme="arsiv">Arşiv</button>
+  <button type="button" data-sekme="sorgu">Sorgu</button>
+  <button type="button" data-sekme="pano">Pano</button>
+  <button type="button" data-sekme="zaman">Zaman</button>
+</nav>
+
+<dialog id="d-sonuc" aria-labelledby="h-sonuc"></dialog>
+<dialog id="d-ayar" aria-labelledby="h-ayar"></dialog>
+<dialog id="d-rehber" aria-labelledby="h-rehber"></dialog>
+<div id="tost" role="status" aria-live="polite"></div>
+<noscript><p style="padding:2rem">Bu oyun JavaScript ister. Lütfen tarayıcınızda etkinleştirin.</p></noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
