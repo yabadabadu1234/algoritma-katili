@@ -480,7 +480,7 @@ function raporAc() {
   const r = g.state.report;
   if (r) { sonucGoster(r); return; }
   d.innerHTML = `<form class="d-ic" method="dialog" id="f-rapor">
-    <div class="d-ust"><h2 id="h-sonuc">⚖️ ${esc(t("report.title"))}</h2><button class="dugme ikincil kucuk" value="kapat" type="submit">${esc(t("nav.close"))}</button></div>
+    <div class="d-ust"><h2 id="h-sonuc">⚖️ ${esc(t("report.title"))}</h2><button class="dugme ikincil kucuk" value="kapat" type="submit" formnovalidate>${esc(t("nav.close"))}</button></div>
     <p class="ipucu">${esc(t("report.intro", { name: cl.name }))}</p>
     ${g.deductions().length < 3 ? `<p class="uyari">${esc(t("report.warnFew", { count: g.deductions().length }))}</p>` : ""}
     <fieldset><legend>${esc(t("report.q1"))}</legend>${c.suspects.map((s) => `<label class="secenek"><input type="radio" name="kisi" value="${esc(s.id)}" required><span><b>${esc(s.name)}</b> · ${esc(s.role)}</span></label>`).join("")}</fieldset>
@@ -606,7 +606,7 @@ function ayarAc() {
   const d = $("#d-ayar");
   const secenekler = U.vakaListesi.map((c) => `<option value="${esc(c.id)}" ${U.game.c.id === c.id ? "selected" : ""}>${esc(c.title)}</option>`).join("");
   d.innerHTML = `<form class="d-ic" method="dialog">
-    <div class="d-ust"><h2 id="h-ayar">⚙️ ${esc(t("settings.title"))}</h2><button class="dugme ikincil kucuk" type="submit">Kapat</button></div>
+    <div class="d-ust"><h2 id="h-ayar">⚙️ ${esc(t("settings.title"))}</h2><button class="dugme ikincil kucuk" type="submit" formnovalidate>Kapat</button></div>
     <div class="alan"><label for="a-vaka"><b>Vaka</b></label><select id="a-vaka">${secenekler}</select></div>
     <div class="satir">
       <div class="alan" style="flex:1"><label for="a-tema"><b>Tema</b></label><select id="a-tema">
@@ -742,6 +742,10 @@ function ayarAc() {
     else { hepsiniCiz(); startTimer(); startExpiryTimer(); }
     tost(t("settings.saved"));
   });
+  /* Ayar alanları değişince hemen kalıcı olsun: Kaydet'e basmadan Vaka Editörü'ne geçilse de zamanlayıcı ve kriz anahtarları kaybolmasın. */
+  for (const id of ["f-timer", "f-timer-sec", "f-kriz1", "f-kriz2", "f-kriz3", "f-kriz2-ttl", "f-kriz2-cap", "f-wk4", "f-wk8", "f-hints", "f-stats", "f-hc", "f-rm"]) {
+    const el = $("#" + id); if (el) el.addEventListener("change", () => $("#a-kaydet").click());
+  }
 }
 
 function rehberAc() {
