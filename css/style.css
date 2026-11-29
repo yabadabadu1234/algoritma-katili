@@ -218,3 +218,6 @@ input[type=text],input[type=password],input[type=number],select{font:inherit;pad
   dialog[open]{position:static;width:100%;max-height:none;border:none;box-shadow:none;background:#fff;color:#000}
   dialog .dugme,dialog form[method="dialog"]{display:none!important}
 }
+
+/* Dokunma alani: sorgu odasindaki isaret dugmeleri (telefonda >=44px) */
+.profil .dugme.kucuk{min-height:44px!important;min-width:44px}

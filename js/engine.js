@@ -293,7 +293,11 @@ export class Game {
   timeline() {
     const sabit = (this.c.brief.fixed || []).map((f) => ({ t: f.t, text: f.text, kind: "sabit" }));
     const delil = this.visibleEvidence().map((e) => ({ t: e.timestamp, text: `${e.title}`, kind: "delil", id: e.id, type: e.type }));
-    return [...sabit, ...delil].sort((x, y) => sirala(x.t, y.t) || (x.kind === "sabit" ? -1 : 1));
+    // Gece yarısını aşan vakalarda (hem 18:00 sonrası hem 12:00 öncesi saat varsa) akşam saatleri önceki günün olayıdır.
+    const hepsi = [...(this.c.brief.fixed || []).map((f) => f.t), ...this.c.evidence.map((e) => e.timestamp)];
+    const geceAsar = hepsi.some((t) => t >= "18:00") && hepsi.some((t) => t < "12:00");
+    const anahtar = (t) => (geceAsar && t >= "18:00" ? "0" : "1") + t;
+    return [...sabit, ...delil].sort((x, y) => sirala(anahtar(x.t), anahtar(y.t)) || (x.kind === "sabit" ? -1 : 1));
   }
 
   evidenceRole(id) {
