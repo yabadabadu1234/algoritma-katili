@@ -11,6 +11,7 @@ export const DEFAULT_FLAGS = {
   confrontation: true,    // Çelişki sonrası yüzleştirme notu
   reducedMotion: false,   // Hareketi azalt
   highContrast: false,    // Yüksek kontrast
+  kriz1Timestamp: true,   // Kriz 1 (W-B1): Yanlış zaman damgalı sahte delil denetimi
 };
 
 export const DIFFICULTIES = {
@@ -45,6 +46,10 @@ export function parseUrlOverrides(search = "") {
   if (!search) return out;
   const p = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
   if (p.has("case")) out.caseId = p.get("case");
+  if (p.has("kriz1")) {
+    const v = p.get("kriz1").toLowerCase();
+    out.flags.kriz1Timestamp = v === "1" || v === "true" || v === "on";
+  }
   if (p.has("diff") && DIFFICULTIES[p.get("diff")]) out.difficulty = p.get("diff");
   if (p.has("ai")) {
     const v = p.get("ai").toLowerCase();

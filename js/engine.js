@@ -170,6 +170,23 @@ export class Game {
   lockedCount() { return this.c.evidence.length - this.state.discovered.length; }
   hasAsked(id) { return this.state.asked.includes(id); }
 
+  evidenceStatus(id, kriz1Active = false) {
+    const e = this.evById.get(id);
+    if (!e) return "doğrulandı";
+    if (kriz1Active) {
+      if (e.crisisStatus) return e.crisisStatus;
+      if ((this.c.truth?.crisis?.invalidEvidence || []).includes(id)) return "geçersiz";
+      if ((this.c.truth?.crisis?.suspectEvidence || []).includes(id)) return "şüpheli";
+      if ((this.c.truth?.decoyEvidence || []).includes(id)) return "şüpheli";
+    }
+    return e.status || "doğrulandı";
+  }
+
+  deductionHasInvalid(ded, kriz1Active = false) {
+    if (!kriz1Active || !ded) return false;
+    return (ded.evidenceIds || []).some((id) => this.evidenceStatus(id, true) === "geçersiz");
+  }
+
   canAsk(dialogueId) {
     const d = this.c.dialogues.find((x) => x.id === dialogueId);
     if (!d) return false;
@@ -190,7 +207,7 @@ export class Game {
   }
 
   /* İki delili bağlamayı dener. Sonuç: bulundu / yinelendi / dayanak yok. */
-  link(a, b) {
+  link(a, b, kriz1Active = false) {
     if (!a || !b) return { status: "eksik", message: "Önce iki delil seçmelisin." };
     if (a === b) return { status: "ayni", message: "Bir delili kendisiyle bağlayamazsın; iki ayrı delil seç." };
     if (!this.state.discovered.includes(a) || !this.state.discovered.includes(b))
@@ -204,7 +221,15 @@ export class Game {
     this.undoStack.push({ type: "deduction", id: d.id });
     this.state.deductions.push(d.id);
     this.state.attempts.push({ a, b, ok: true });
-    return { status: "bulundu", deduction: d, message: d.finding };
+    const hasInvalid = this.deductionHasInvalid(d, kriz1Active);
+    return {
+      status: "bulundu",
+      deduction: d,
+      invalidWarning: hasInvalid,
+      message: hasInvalid
+        ? `⚠️ Uyarı: Bu bağlantı geçersiz bir delile dayanıyor (${d.finding})`
+        : d.finding,
+    };
   }
 
   undo() {
@@ -339,20 +364,25 @@ export class Game {
   }
 
   /* Nihaî rapor: tahmin, kanıt ve güven düzeyi; gerekçeli geri bildirim. */
-  submit({ suspectId, causeId, evidenceIds, confidence }) {
+  submit({ suspectId, causeId, evidenceIds, confidence, kriz1Active = false }) {
     const T = this.c.truth;
     const W = { suspect: 30, cause: 20, required: 30, support: 10, deduction: 10, ...(this.c.scoring || {}) };
     const diff = DIFFICULTIES[this.state.difficulty] || DIFFICULTIES.dedektif;
     const sec = new Set(evidenceIds || []);
+    const invalidSelected = kriz1Active ? [...sec].filter((id) => this.evidenceStatus(id, true) === "geçersiz") : [];
+    const validSec = new Set([...sec].filter((id) => !invalidSelected.includes(id)));
+
     const kisi = suspectId === T.culpritId;
     const neden = causeId === T.causeId;
     const gerekli = T.requiredEvidence;
     const destek = T.supportingEvidence || [];
     const tuzak = T.decoyEvidence || [];
-    const kapsam = gerekli.filter((e) => sec.has(e)).length;
-    const destekSayisi = destek.filter((e) => sec.has(e)).length;
-    const tuzakSayisi = tuzak.filter((e) => sec.has(e)).length;
-    const cikarim = this.state.deductions.length;
+    const kapsam = gerekli.filter((e) => validSec.has(e)).length;
+    const destekSayisi = destek.filter((e) => validSec.has(e)).length;
+    const tuzakSayisi = tuzak.filter((e) => validSec.has(e)).length;
+    const allDed = this.deductions();
+    const invalidDeductions = kriz1Active ? allDed.filter((d) => this.deductionHasInvalid(d, true)) : [];
+    const cikarim = allDed.length - invalidDeductions.length;
 
     const breakdown = {
       culprit: kisi ? W.suspect : 0,
@@ -454,7 +484,9 @@ export class Game {
       mesajlar.push(`Kanıt zincirinde eksik halka(lar) var (${eksik}); müvekkil toplantıda bu boşluğu savunamaz.`);
     }
     if (tuzakSayisi) mesajlar.push(`${tuzakSayisi} belge olayla ilgisiz (yanlış iz): bunları masaya koymak dosyanın inandırıcılığını zayıflattı.`);
-    if (cikarim < 3) mesajlar.push(`Panoda yalnızca ${cikarim} bağlantı kurdun; müvekkile olayın akışını göstermek için en az 3 bağlantı gerekir.`);
+    if (invalidSelected.length) mesajlar.push(`Geçersiz delil(ler) (${invalidSelected.join(", ")}) yanlış zaman damgası nedeniyle doğru kanıt sayılmadı.`);
+    if (invalidDeductions.length) mesajlar.push(`Geçersiz delile dayanan ${invalidDeductions.length} pano bağlantısı (${invalidDeductions.map((d) => d.id).join(", ")}) uyarı aldı ve hükme esas alınmadı.`);
+    if (cikarim < 3) mesajlar.push(`Panoda yalnızca ${cikarim} geçerli bağlantı kurdun; müvekkile olayın akışını göstermek için en az 3 bağlantı gerekir.`);
 
     const guven = confidence || "orta";
     let guvenNotu = "";
@@ -465,8 +497,14 @@ export class Game {
 
     const evidenceRoles = [...sec].map((id) => ({ id, role: this.evidenceRole(id), title: this.evById.get(id)?.title || id }));
 
+    const crisisExplanation = kriz1Active && (T.crisis?.explanation || invalidSelected.length || invalidDeductions.length)
+      ? (T.crisis?.explanation || "Yanlış zaman damgalı geçersiz deliller doğru kanıt sayılmadı ve bunlara dayanan bağlantılar uyarı aldı.")
+      : null;
+
     const r = {
-      puan, karar, clientReaction, fiqhVerdict, kisi, neden, kapsam, gerekliSayisi: gerekli.length, destekSayisi, tuzakSayisi, cikarim,
+      puan, karar, clientReaction, fiqhVerdict, crisisExplanation,
+      invalidSelected, invalidDeductions: invalidDeductions.map((d) => d.id),
+      kisi, neden, kapsam, gerekliSayisi: gerekli.length, destekSayisi, tuzakSayisi, cikarim,
       breakdown, evidenceRoles, hintsUsed: this.state.hintsUsed,
       mesajlar, guvenNotu, aciklama: T.explanation, zaman: T.timeline,
       secim: { suspectId, causeId, evidenceIds: [...sec], confidence: guven },

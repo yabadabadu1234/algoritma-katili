@@ -270,4 +270,27 @@ ok("üç vakanın tüm şüphelileri için ai_talimat rol dosyaları mevcut ve i
   }
 });
 
+ok("Kriz 1 (W-B1): geçersiz delil kanıt sayılmaz, bağlı çıkarım uyarılır ve kriz açıklaması döner", () => {
+  const g = new Game(c);
+  ["mert-2", "kaan-3", "mert-3", "selin-2"].forEach((i) => g.ask(i));
+  assert.equal(g.evidenceStatus("E4", true), "geçersiz");
+  assert.equal(g.evidenceStatus("E2", true), "doğrulandı");
+  const linkRes = g.link("E4", "E10", true);
+  assert.equal(linkRes.status, "bulundu");
+  assert.equal(linkRes.invalidWarning, true);
+  assert.match(linkRes.message, /Uyarı/);
+  [["E3", "E5"], ["E5", "E6"], ["E2", "E3"], ["E2", "E11"]].forEach(([a, b]) => g.link(a, b, true));
+  const r = g.submit({
+    suspectId: "kaan", causeId: "hatali-surum",
+    evidenceIds: ["E2", "E3", "E5", "E6", "E4"], confidence: "yüksek", kriz1Active: true,
+  });
+  assert.equal(r.karar, "Dosya Kanıtla Kapandı (Hüküm Sabit)");
+  assert.deepEqual(r.invalidSelected, ["E4"]);
+  assert.deepEqual(r.invalidDeductions, ["D4"]);
+  assert.ok(r.crisisExplanation && r.crisisExplanation.includes("NTP"));
+  assert.ok(r.mesajlar.some((m) => m.includes("E4") && m.includes("doğru kanıt sayılmadı")));
+  // Kriz kapalıyken eski akış bozulmaz:
+  assert.equal(g.evidenceStatus("E4", false), "doğrulandı");
+});
+
 console.log(`\n${n} sınama geçti.`);

@@ -54,8 +54,13 @@
     "culpritId": "kaan",
     "causeId": "hatali-surum",
     "requiredEvidence": ["E2", "E3", "E5", "E6"],
-    "supportingEvidence": ["E4", "E10", "E11", "E7"],
+    "supportingEvidence": ["E10", "E11", "E7"],
     "decoyEvidence": ["E9", "E12"],
+    "crisis": {
+      "invalidEvidence": ["E4"],
+      "suspectEvidence": ["E11", "E12"],
+      "explanation": "Kriz Bulgusu (Yanlış Zaman Damgası): Bastion sunucusunun NTP saati 1 saat geri kaldığı için E4 kaydı gerçekte 08:41'de değil, çöküşten sonra 09:41'de oluşmuştur. Bu nedenle E4 artık geçersizdir ve E4'e dayanan çıkarım (D4) hükme esas alınamaz. Ancak zorunlu kanıt zinciri (E2, E3, E5, E6) sağlamdır ve vaka yine çözülebilir."
+    },
     "explanation": "Kaan, uykusuz bir gecenin ardından 07:52'de hotfix'i eski bir şablondan kopyaladı; bu yüzden schema_version 3'ten 2'ye düştü ve embedding_dim alanı silindi (E2). Değişiklik 08:05'te staging'e girdi (E3). Sabah 08:42'de kimsenin kapatmadığı sync-config zamanlayıcısı tetiklendi ve şema doğrulaması kapalı olduğu için bozuk dosyayı prod'a kopyaladı (E5). Servis 09:00'da şema 3 beklerken 2 buldu ve çöktü (E6). Mert aslında 08:41'de zamanlayıcıyı kapatmaya çalışmış ama yetkisi salt okunur olduğu için reddedilmişti (E4, E10).",
     "timeline": [
       { "t": "07:00", "text": "Sabah toplantısında dondurma ve açık kalan zamanlayıcı konuşuldu.", "evidence": ["E7"] },
@@ -133,6 +138,8 @@
     },
     {
       "id": "E4", "type": "sistem logu", "title": "Bastion oturumu: zamanlayıcıyı kapatma girişimi", "timestamp": "08:41",
+      "crisisStatus": "geçersiz",
+      "crisisReason": "NTP saat kayması tespit edildi: bu kayıt 08:41'de değil, çöküş sonrası 09:41'de oluşmuş; 08:42 olayına delil sayılamaz.",
       "source": "Güvenlik ekibinin çıkardığı SSH kaydı",
       "content": "08:41:02 mert oturum açtı (ofis ağı)\n08:41:37 komut: systemctl disable sync-config.timer\n08:41:37 SONUÇ: Erişim reddedildi (rol: prod-readonly)\n08:41:50 mert oturumu kapattı",
       "tags": ["ssh", "mert", "yetki", "sync"]

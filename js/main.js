@@ -282,7 +282,10 @@ function cizPano() {
     </div>
     ${sonuc}
     <h3 style="font-size:.9375rem;margin:14px 0 4px">${esc(t("board.deductions", { count: ded.length, total: g.c.deductions.length }))}</h3>
-    <div class="cikarimlar">${ded.length ? [...ded].reverse().map((d) => `<div class="cikarim ${d.kind === "çelişki" ? "celiski" : ""}"><b>${d.kind === "çelişki" ? "⚡ Tenakuz (Çelişki)" : "🔗 Teyit / Bağ"} · ${esc(d.evidenceIds.join(" ↔ "))}</b>${esc(d.finding)}</div>`).join("")
+    <div class="cikarimlar">${ded.length ? [...ded].reverse().map((d) => {
+      const inv = g.deductionHasInvalid(d, flags.kriz1Timestamp);
+      return `<div class="cikarim ${d.kind === "çelişki" ? "celiski" : ""} ${inv ? "gecersiz-bag" : ""}"><b>${d.kind === "çelişki" ? "⚡ Tenakuz (Çelişki)" : "🔗 Teyit / Bağ"} · ${esc(d.evidenceIds.join(" ↔ "))}${inv ? " · ⚠️ Geçersiz Delil" : ""}</b>${esc(d.finding)}${inv ? `<div class="hata" style="margin-top:4px">⚠️ Uyarı: Geçersiz delile dayanan bu bağlantı hükme esas alınamaz.</div>` : ""}</div>`;
+    }).join("")
       : `<div class="bos">${esc(t("board.empty"))}</div>`}</div>`;
 }
 
@@ -322,10 +325,13 @@ function cizArsiv() {
       const acik = U.acik.has(e.id);
       const not = g.state.notes[e.id] || "";
       const tartim = g.state.weights?.[e.id] || "";
+      const durum = flags.kriz1Timestamp ? g.evidenceStatus(e.id, true) : null;
+      const durumCls = durum === "geçersiz" ? "durum-gecersiz" : durum === "şüpheli" ? "durum-supheli" : "durum-dogrulandi";
+      const durumTxt = durum === "geçersiz" ? "✗ Geçersiz" : durum === "şüpheli" ? "? Şüpheli" : "✓ Doğrulandı";
       return `<article class="delil ${U.yeni.has(e.id) ? "yeni" : ""} ${U.slotA === e.id ? "secili-a" : ""} ${U.slotB === e.id ? "secili-b" : ""}" draggable="true" data-delil="${esc(e.id)}">
         <button class="delil-baslik" type="button" data-ac="${esc(e.id)}" aria-expanded="${acik}">
-          <span><span class="kimlik">${esc(e.id)}</span>${highlightSearch(e.title, q)}${not ? " 📝" : ""}${tartim ? " ⚖️" : ""}<br><span class="tur">${esc(e.type)} · ${esc(e.timestamp)}</span></span><span aria-hidden="true">${acik ? "▾" : "▸"}</span></button>
-        ${acik ? `<div class="delil-govde"><div class="kaynak-satiri">${esc(t("archive.source"))} ${esc(e.source || "—")}</div><pre>${formatEvidenceContent(e.content, q)}</pre>
+          <span><span class="kimlik">${esc(e.id)}</span>${highlightSearch(e.title, q)}${not ? " 📝" : ""}${tartim ? " ⚖️" : ""}${durum ? `<span class="durum-rozet ${durumCls}">${durumTxt}</span>` : ""}<br><span class="tur">${esc(e.type)} · ${esc(e.timestamp)}</span></span><span aria-hidden="true">${acik ? "▾" : "▸"}</span></button>
+        ${acik ? `<div class="delil-govde"><div class="kaynak-satiri">${esc(t("archive.source"))} ${esc(e.source || "—")}</div>${durum === "geçersiz" && e.crisisReason ? `<div class="sonuc-kutu kotu">⚠️ ${esc(e.crisisReason)}</div>` : ""}<pre>${formatEvidenceContent(e.content, q)}</pre>
           <div>${(e.tags || []).map((tg) => `<span class="etiket">#${esc(tg)}</span>`).join("")}</div>
           <div class="tartim-satir">
             <label for="w-${esc(e.id)}" class="kaynak-satiri">Bu delili nasıl tartarım?</label>
@@ -419,9 +425,9 @@ function hizliYuvayaKoy(id) {
 }
 
 function bagla() {
-  const r = U.game.link(U.slotA, U.slotB);
+  const r = U.game.link(U.slotA, U.slotB, flags.kriz1Timestamp);
   U.sonMesaj = r;
-  if (r.status === "bulundu") { tost("🧵 Yeni çıkarım kuruldu."); U.slotA = U.slotB = null; }
+  if (r.status === "bulundu") { tost(r.invalidWarning ? "⚠️ Bağlantı kuruldu ama geçersiz delil uyarısı var." : "🧵 Yeni çıkarım kuruldu."); U.slotA = U.slotB = null; }
   kaydet(); hepsiniCiz();
 }
 
@@ -447,7 +453,7 @@ function raporAc() {
     if (ev.submitter && ev.submitter.value === "kapat") return;
     ev.preventDefault();
     const f = new FormData(ev.target);
-    const rr = g.submit({ suspectId: f.get("kisi"), causeId: f.get("neden"), evidenceIds: f.getAll("kanit"), confidence: f.get("guven") });
+    const rr = g.submit({ suspectId: f.get("kisi"), causeId: f.get("neden"), evidenceIds: f.getAll("kanit"), confidence: f.get("guven"), kriz1Active: flags.kriz1Timestamp });
     stats = recordRun(stats, {
       caseId: c.id, caseTitle: c.title, report: rr, deductions: g.deductions(),
       hintsUsed: g.state.hintsUsed, difficulty: g.state.difficulty, elapsedSec: g.state.elapsedSec,
@@ -483,6 +489,7 @@ function sonucGoster(r) {
       <div>${esc(t("report.decoyHints"))}<b>${r.tuzakSayisi} / ${r.hintsUsed || 0}</b></div>
     </div>
     ${(r.evidenceRoles || []).length ? `<div><b>${esc(t("report.evImpact"))}</b><br>${r.evidenceRoles.map((x) => `<span class="rol-etiket rol-${esc(x.role)}">${esc(x.id)}: ${esc(x.role)}</span>`).join("")}</div>` : ""}
+    ${r.crisisExplanation ? `<div class="sonuc-kutu kotu">🚨 <b>Kriz Açıklaması:</b> ${esc(r.crisisExplanation)}</div>` : ""}
     ${r.mesajlar.map((m) => `<div class="sonuc-kutu kotu">${esc(m)}</div>`).join("")}
     <div class="sonuc-kutu">⚖️ ${esc(r.guvenNotu)}</div>
     <h3>${esc(t("report.behindScenes"))}</h3><p class="ozet">${esc(r.aciklama)}</p>
@@ -566,6 +573,7 @@ function ayarAc() {
       </select></div>
     </div>
     <fieldset><legend>Kriz & Erişilebilirlik Anahtarları</legend>
+      <label class="secenek"><input type="checkbox" id="f-kriz1" ${flags.kriz1Timestamp ? "checked" : ""}><span><b>Kriz 1 (W-B1): Yanlış zaman damgalı delil denetimi</b> (doğrulandı/şüpheli/geçersiz)</span></label>
       <label class="secenek"><input type="checkbox" id="f-timer" ${flags.timer ? "checked" : ""}><span><b>Vaka zamanlayıcısı</b> (demo testi için süre ayarlanabilir)</span></label>
       <div class="alan"><label for="f-timer-sec">Zamanlayıcı süresi (saniye, min 10)</label><input type="number" id="f-timer-sec" min="10" max="7200" value="${esc(flags.timerSeconds)}"></div>
       <label class="secenek"><input type="checkbox" id="f-hints" ${flags.hints ? "checked" : ""}><span>İpucu sistemi etkin</span></label>
@@ -627,7 +635,7 @@ function ayarAc() {
       theme: $("#a-tema").value, font: $("#a-font").value,
     };
     flags = {
-      ...flags, aiEnabled: ayar.ai, timer: $("#f-timer").checked,
+      ...flags, aiEnabled: ayar.ai, kriz1Timestamp: $("#f-kriz1").checked, timer: $("#f-timer").checked,
       timerSeconds: Math.max(10, Number($("#f-timer-sec").value) || 900),
       hints: $("#f-hints").checked, stats: $("#f-stats").checked,
       highContrast: $("#f-hc").checked, reducedMotion: $("#f-rm").checked,

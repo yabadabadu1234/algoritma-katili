@@ -62,11 +62,10 @@ Veri modeli şartnamedeki gibidir: `Case(id, truth, timeline)`, `Suspect(id, pro
 - `editor.html` üzerinden sıfırdan şablon oluşturabilir, canlı doğrulayıcı ile hataları görüp tek tıkla oyunda test edebilirsin.
 
 ## Kriz Çözümü
-_(Her zorunlu kriz geldikçe burada: kriz nedir → nasıl çözüldü → ne korundu.)_
 
 | Kriz | Zaman | Çözüm | Korunan işlevler |
 | :-- | :-- | :-- | :-- |
-| Kriz 1 | ≈17:00 | _bekleniyor_ | |
+| **Kriz 1 (W-B1): Sahte Delil / Yanlış Zaman Damgası** | ≈14:15 | **Nasıl tetiklenir:** Varsayılan açık gelir; Ayarlar → *Kriz 1 (W-B1)* anahtarıyla veya `?kriz1=0` / `?kriz1=1` URL parametresiyle açılıp kapatılabilir. **Ne değişti:** Vaka 1'de `E4` (Bastion SSH oturumu) NTP saat kayması nedeniyle `geçersiz` işaretlendi; tüm delillere `doğrulandı` / `şüpheli` / `geçersiz` durum rozeti eklendi. Geçersiz delil doğru kanıt sayılmaz, `D4` (`E4↔E10`) bağlantısı panoda kırmızı uyarı alır, oyuncu rapor ekranında *Raporu Revize Et* ile final tahminini güncelleyebilir ve sonuçta gerekçeli kriz açıklaması gösterilir. **Nerede görülür:** Delil arşivi kartları, İlişki panosu, Ayarlar ve Rapor sonuç ekranı (`js/engine.js`, `js/main.js`, `data/case1.json`). | Kriz kapatıldığında (`?kriz1=0`) eski akış ve tüm vakalar (Vaka 1, 2, 3) bozulmadan çalışır; AI kapalı modu ve tüm testler korunur. |
 | Kriz 2 | ≈20:00 | _bekleniyor_ | |
 | Kriz 3 | ≈23:00 | _bekleniyor_ | |
 

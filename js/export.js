@@ -17,6 +17,9 @@ export function reportToMarkdown(caseData, report) {
     `- **Sunulan Belgeler:** ${report.secim.evidenceIds.join(", ") || "yok"}`,
     "",
   ];
+  if (report.crisisExplanation) {
+    lines.push("## Kriz Açıklaması (Yanlış Zaman Damgası)", `- ${report.crisisExplanation}`, "");
+  }
   if (report.fiqhVerdict) {
     lines.push("## Fıkhî Hüküm Ölçütleri (Berâet-i Zimmet & Beyyine)", `- ${report.fiqhVerdict.summary}`, "");
   }
