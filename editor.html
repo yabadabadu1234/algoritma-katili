@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vaka Editörü ve Doğrulayıcı — Algoritmayı Kim Öldürdü?</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🛠️%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#editor-ana">İçeriğe geç</a>
+<header class="ust">
+  <div class="marka">
+    <span class="logo" aria-hidden="true">🛠️</span>
+    <div>
+      <h1>Vaka Editörü ve Doğrulayıcı</h1>
+      <p class="alt">Yeni vaka tasarla, anında denetle, oyunda test et</p>
+    </div>
+  </div>
+  <div class="ust-sag">
+    <button class="dugme ikincil" id="ed-sablon" type="button">Yeni şablon</button>
+    <select id="ed-yukle" aria-label="Yerleşik vaka yükle" style="width:auto;min-height:40px"></select>
+    <button class="dugme ikincil" id="ed-indir" type="button">JSON indir</button>
+    <button class="dugme" id="ed-test" type="button">Oyunda test et ▶</button>
+    <a class="dugme ikincil" href="index.html">← Oyuna dön</a>
+  </div>
+</header>
+
+<main id="editor-ana" class="masa" style="grid-template-columns:1.2fr 1fr" tabindex="-1">
+  <div class="kol">
+    <section class="panel" aria-labelledby="h-form">
+      <div class="d-ust">
+        <h2 id="h-form">📝 Vaka Formu</h2>
+        <div class="satir">
+          <button class="dugme ikincil kucuk" id="ed-tab-form" type="button" aria-pressed="true">Form</button>
+          <button class="dugme ikincil kucuk" id="ed-tab-json" type="button" aria-pressed="false">Ham JSON</button>
+        </div>
+      </div>
+      <div id="ed-form-alan"></div>
+      <div id="ed-json-alan" hidden>
+        <div class="satir" style="margin:8px 0">
+          <button class="dugme ikincil kucuk" id="ed-format" type="button">JSON Biçimlendir</button>
+          <button class="dugme ikincil kucuk" id="ed-uygula" type="button">JSON'u Uygula</button>
+        </div>
+        <textarea id="ed-raw" rows="24" style="width:100%;font-family:monospace;font-size:13px;background:var(--zemin);color:var(--metin);border:1px solid var(--cizgi);border-radius:8px;padding:10px" aria-label="Ham vaka JSON"></textarea>
+      </div>
+    </section>
+  </div>
+  <div class="kol">
+    <section class="panel" aria-labelledby="h-dogrula">
+      <h2 id="h-dogrula">✅ Canlı Doğrulama</h2>
+      <div id="ed-dogrulama" aria-live="polite"></div>
+    </section>
+    <section class="panel" aria-labelledby="h-harita">
+      <h2 id="h-harita">🕸️ Delil–Soru–Çıkarım Özeti</h2>
+      <div id="ed-harita"></div>
+    </section>
+  </div>
+</main>
+<div id="tost" role="status" aria-live="polite"></div>
+<script type="module" src="js/editor.js"></script>
+</body>
+</html>

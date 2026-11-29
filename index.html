@@ -1,10 +1,11 @@
 <!doctype html>
-<html lang="tr">
+<html lang="tr" dir="ltr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Algoritmayı Kim Öldürdü? Dedektif Masası</title>
 <meta name="description" content="Log, e-posta ve ifadeleri incele; delilleri bağla, çelişkiyi yakala, kanıtla çöz.">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🔎%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -14,11 +15,18 @@
   <div class="marka"><span class="logo" aria-hidden="true">🔎</span>
     <div><h1 id="vaka-baslik">Dedektif Masası</h1><p class="alt" id="vaka-alt">Algoritmayı Kim Öldürdü?</p></div></div>
   <div class="ust-sag">
+    <span id="ai-durum" class="rozet" title="Yapay zekâ durumu"></span>
+    <span id="zamanlayici" class="rozet" hidden aria-live="off"></span>
     <span id="ilerleme" class="rozet" aria-live="polite"></span>
+    <button class="dugme ikincil" id="b-istatistik" type="button">İstatistikler</button>
     <button class="dugme ikincil" id="b-rehber" type="button">Nasıl oynanır?</button>
     <button class="dugme ikincil" id="b-ayar" type="button">Ayarlar</button>
+    <button class="dugme ikincil kucuk" id="b-kisayol" type="button" aria-label="Klavye kısayolları">?</button>
   </div>
 </header>
+
+<div id="oneri-cubugu" class="oneri-cubugu" role="region" aria-label="Sıradaki adım önerisi"></div>
+<div id="mini-pano" class="mini-pano" hidden></div>
 
 <main id="ana" class="masa" tabindex="-1">
   <div class="kol" id="k-sol">
@@ -45,7 +53,10 @@
 <dialog id="d-sonuc" aria-labelledby="h-sonuc"></dialog>
 <dialog id="d-ayar" aria-labelledby="h-ayar"></dialog>
 <dialog id="d-rehber" aria-labelledby="h-rehber"></dialog>
+<dialog id="d-istatistik" aria-labelledby="h-istatistik"></dialog>
+<dialog id="d-kisayol" aria-labelledby="h-kisayol"></dialog>
 <div id="tost" role="status" aria-live="polite"></div>
+<div id="sr-duyuru" class="sr-only" aria-live="polite"></div>
 <noscript><p style="padding:2rem">Bu oyun JavaScript ister. Lütfen tarayıcınızda etkinleştirin.</p></noscript>
 <script type="module" src="js/main.js"></script>
 </body>

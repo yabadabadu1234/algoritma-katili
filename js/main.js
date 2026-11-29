@@ -1,23 +1,62 @@
 import { Game, validateCase } from "./engine.js";
 import { yenidenSoyle } from "./ai.js";
+import { DEFAULT_FLAGS, DIFFICULTIES, mergeFlags, parseUrlOverrides } from "./features.js";
+import { createStorage } from "./storage.js";
+import { BADGES, emptyStats, recordRun, summarizeStats } from "./stats.js";
+import { reportToClipboardText, reportToJson, reportToMarkdown } from "./export.js";
+import { formatDuration, getLang, setLang, t } from "./i18n.js";
 
 const $ = (s, k = document) => k.querySelector(s);
 const $$ = (s, k = document) => [...k.querySelectorAll(s)];
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-/* ---- Tarayıcı belleği: kapalı/engelli olsa da oyun çalışır ---- */
-const depo = {
-  oku(k, yedek) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : yedek; } catch { return yedek; } },
-  yaz(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sessiz: oyun bellekte sürer */ } },
-  sil(k) { try { localStorage.removeItem(k); } catch { /* yoksay */ } },
-};
-const VARSAYILAN_AYAR = { ai: false, key: "", model: "gemini-2.5-flash", timeout: 8, delay: 0.6 };
-let ayar = { ...VARSAYILAN_AYAR, ...depo.oku("ak.ayar", {}) };
+const depo = createStorage();
+const urlOv = parseUrlOverrides(typeof location !== "undefined" ? location.search : "");
 
-const U = { // arayüz durumu
-  game: null, vakaListesi: [], seciliSuphe: null, suzgec: "hepsi", arama: "", acik: new Set(), slotA: null, slotB: null,
-  sekme: "vaka", yeni: new Set(), sonMesaj: null, yaziyor: null, aiNotu: null,
+const VARSAYILAN_AYAR = {
+  ai: false, key: "", model: "gemini-2.5-flash", timeout: 8, delay: 0.6,
+  theme: "auto", font: "normal", lang: "tr",
 };
+let ayar = { ...VARSAYILAN_AYAR, ...depo.read("ak.ayar", {}), ...(urlOv.settings || {}) };
+if (urlOv.lang) ayar.lang = urlOv.lang;
+let flags = mergeFlags(depo.read("ak.flags", {}), urlOv.flags);
+if (urlOv.settings?.ai !== undefined) flags.aiEnabled = urlOv.settings.ai;
+let stats = { ...emptyStats(), ...depo.read("ak.stats", {}) };
+
+const U = {
+  game: null, vakaListesi: [], seciliSuphe: null, suzgec: "hepsi", arama: "",
+  acik: new Set(), slotA: null, slotB: null, sekme: "vaka", yeni: new Set(),
+  sonMesaj: null, yaziyor: null, bekleyen: null, aiNotu: null,
+  lastHint: null, tabScroll: {}, lastFocus: null,
+};
+
+let timerHandle = null;
+let searchDebounce = null;
+
+function applyPreferences() {
+  setLang(ayar.lang || "tr");
+  const root = document.documentElement;
+  if (flags.highContrast) root.setAttribute("data-theme", "high-contrast");
+  else if (ayar.theme && ayar.theme !== "auto") root.setAttribute("data-theme", ayar.theme);
+  else root.removeAttribute("data-theme");
+  if (ayar.font && ayar.font !== "normal") root.setAttribute("data-font", ayar.font);
+  else root.removeAttribute("data-font");
+  if (flags.reducedMotion) root.setAttribute("data-motion", "reduce");
+  else root.removeAttribute("data-motion");
+  $("#b-rehber").textContent = t("nav.how");
+  $("#b-ayar").textContent = t("nav.settings");
+  $("#b-istatistik").textContent = t("nav.stats");
+  $("#b-istatistik").hidden = !flags.stats;
+  const aiBadge = $("#ai-durum");
+  const aiOn = Boolean(ayar.ai && ayar.key);
+  aiBadge.textContent = aiOn ? t("status.aiOn") : t("status.aiOff");
+  aiBadge.classList.toggle("ai-acik", aiOn);
+}
+
+function announce(msg) {
+  const el = $("#sr-duyuru");
+  if (el) { el.textContent = ""; setTimeout(() => { el.textContent = msg; }, 30); }
+}
 
 /* ---- Vaka yükleme ---- */
 async function vakalariYukle() {
@@ -30,41 +69,140 @@ async function vakalariYukle() {
       if (v.ok) liste.push(c); else console.warn("Vaka geçersiz:", dosya, v.errors);
     }
   } catch (e) { console.error(e); }
-  const ozel = depo.oku("ak.ozelVaka", null);
-  if (ozel && validateCase(ozel).ok) liste.push(ozel);
+  const ozel = depo.read("ak.ozelVaka", null);
+  if (ozel && validateCase(ozel).ok) {
+    const idx = liste.findIndex((x) => x.id === ozel.id);
+    if (idx >= 0) liste[idx] = ozel; else liste.push(ozel);
+  }
   return liste;
 }
 
+function startTimer() {
+  clearInterval(timerHandle);
+  const el = $("#zamanlayici");
+  if (!flags.timer) { el.hidden = true; return; }
+  el.hidden = false;
+  const tick = () => {
+    if (!U.game || U.game.state.report) return;
+    U.game.state.elapsedSec = (U.game.state.elapsedSec || 0) + 1;
+    const rem = Math.max(0, (flags.timerSeconds || 900) - U.game.state.elapsedSec);
+    el.textContent = `⏱️ ${formatDuration(rem)}`;
+    el.classList.toggle("zaman-uyari", rem <= 60);
+    if (U.game.state.elapsedSec % 5 === 0) kaydet();
+    if (rem === 0) {
+      clearInterval(timerHandle);
+      tost("⏱️ Süre doldu! Final raporunu sunabilirsin.");
+    }
+  };
+  const rem0 = Math.max(0, (flags.timerSeconds || 900) - (U.game?.state.elapsedSec || 0));
+  el.textContent = `⏱️ ${formatDuration(rem0)}`;
+  timerHandle = setInterval(tick, 1000);
+}
+
 function oyunuBaslat(caseData) {
-  const kayit = depo.oku("ak.kayit." + caseData.id, null);
+  const rawSave = depo.read("ak.kayit." + caseData.id, null);
+  const kayit = depo.sanitizeSaveState(rawSave, caseData.id);
   U.game = new Game(caseData, kayit);
+  if (urlOv.difficulty) U.game.setDifficulty(urlOv.difficulty);
   U.seciliSuphe = caseData.suspects[0].id;
-  U.slotA = U.slotB = null; U.sonMesaj = null; U.yeni.clear(); U.acik.clear();
+  U.slotA = U.slotB = null; U.sonMesaj = null; U.lastHint = null; U.yeni.clear(); U.acik.clear();
   $("#vaka-baslik").textContent = caseData.title;
+  $("#vaka-alt").textContent = `${caseData.brief.company} · ${t("app.subtitle")}`;
   document.title = caseData.title;
   hepsiniCiz();
+  startTimer();
 }
-const kaydet = () => depo.yaz("ak.kayit." + U.game.c.id, U.game.state);
+
+function kaydet() {
+  if (!U.game) return;
+  const res = depo.write("ak.kayit." + U.game.c.id, U.game.state);
+  if (res.firstWarning) tost("⚠️ Tarayıcı depolama alanı dolu; ilerleme yalnız bu oturumda tutuluyor.");
+}
+
+/* ---- Biçimlendiriciler ---- */
+function highlightSearch(text, q) {
+  const safe = esc(text);
+  if (!q) return safe;
+  const escapedQ = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return safe.replace(new RegExp(`(${escapedQ})`, "gi"), "<mark>$1</mark>");
+}
+
+function formatEvidenceContent(text, q) {
+  let html = highlightSearch(text, q);
+  html = html.replace(/\b(\d{2}:\d{2}(?::\d{2})?)\b/g, '<span class="log-time">$1</span>');
+  html = html.replace(/\b(UYARI|YÜKSEK ALARM|HATA|KeyError|HTTP 500|HAYIR)\b/g, '<span class="log-err">$1</span>');
+  html = html.replace(/\b(SONUÇ|Erişim reddedildi|atlandı|KAPALI)\b/g, '<span class="log-warn">$1</span>');
+  html = html.replace(/\b(OK|durum=OK)\b/g, '<span class="log-ok">$1</span>');
+  return html;
+}
 
 /* ---- Çizim ---- */
-function hepsiniCiz() { cizVaka(); cizSorgu(); cizPano(); cizArsiv(); cizZaman(); cizUst(); cizSekmeNoktalari(); }
+function hepsiniCiz() {
+  cizVaka(); cizSorgu(); cizPano(); cizArsiv(); cizZaman();
+  cizUst(); cizOneriCubugu(); cizMiniPano(); cizSekmeNoktalari();
+}
 
 function cizUst() {
   const g = U.game; const toplam = g.c.evidence.length;
-  $("#ilerleme").textContent = `Delil ${g.state.discovered.length}/${toplam} · Çıkarım ${g.state.deductions.length}/${g.c.deductions.length}`;
+  $("#ilerleme").textContent = t("status.progress", {
+    disc: g.state.discovered.length, total: toplam,
+    ded: g.state.deductions.length, dedTotal: g.c.deductions.length,
+  });
+}
+
+function cizOneriCubugu() {
+  const g = U.game;
+  const p = g.analyzeProgress();
+  let msg;
+  if (g.state.report) msg = `Rapor sunuldu (${g.state.report.puan}/100). Başka bir vaka deneyebilir veya sonucu dışa aktarabilirsin.`;
+  else if (p.discEv < g.c.evidence.length && p.askedQ < 4) msg = `Sıradaki adım: <b>Sorgu odasında</b> şüphelilere sorular sorarak kilitli delilleri aç.`;
+  else if (p.foundDed < 3) msg = `Sıradaki adım: <b>Delil panosunda</b> iki delili birleştirerek en az 3 çıkarım kur (${p.foundDed}/3).`;
+  else msg = `Hazırsın! <b>${p.discEv}</b> delil ve <b>${p.foundDed}</b> çıkarım ile <b>Raporu sunabilirsin</b>.`;
+  $("#oneri-cubugu").innerHTML = `<span>💡 ${msg}</span><a href="editor.html" class="alt" style="color:var(--bilgi)">🛠️ ${esc(t("nav.editor"))}</a>`;
+}
+
+function cizMiniPano() {
+  const el = $("#mini-pano");
+  if (!U.slotA && !U.slotB) { el.hidden = true; return; }
+  el.hidden = false;
+  el.innerHTML = `<span>🧵 Pano: <b>${esc(U.slotA || "—")}</b> ⟷ <b>${esc(U.slotB || "—")}</b></span>
+    <div class="satir">
+      ${U.slotA && U.slotB ? `<button class="dugme kucuk" type="button" id="b-mini-bagla">Bağla</button>` : ""}
+      <button class="dugme ikincil kucuk" type="button" data-sekme="pano">Panoya git</button>
+    </div>`;
 }
 
 function cizVaka() {
-  const c = U.game.c, b = c.brief;
+  const g = U.game, c = g.c, b = c.brief;
+  const diff = DIFFICULTIES[g.state.difficulty] || DIFFICULTIES.dedektif;
+  const hintsLeft = Math.max(0, diff.maxHints - g.state.hintsUsed);
+
+  const vakaKartlari = U.vakaListesi.length > 1 ? `<div class="vaka-kartlar" role="group" aria-label="${esc(t("case.select"))}">
+    ${U.vakaListesi.map((vc) => {
+      const st = stats.solvedCases?.[vc.id];
+      return `<button type="button" class="vaka-kart" data-vaka-sec="${esc(vc.id)}" aria-pressed="${vc.id === c.id}">
+        <span><b>${esc(vc.title)}</b><small>${esc(vc.brief?.company || "")} · ~${vc.estimatedMinutes || 10} dk</small></span>
+        <span>${st ? `🏆 ${st.bestScore}/100` : "Yeni"}</span>
+      </button>`;
+    }).join("")}</div>` : "";
+
   $("#p-vaka").innerHTML = `
-    <h2 id="h-vaka">📁 Vaka özeti</h2>
+    <h2 id="h-vaka">📁 ${esc(t("case.summary"))}</h2>
     <p class="ipucu">${esc(b.company)} · ${esc(b.date)}</p>
+    ${vakaKartlari}
     <p class="ozet">${esc(b.summary)}</p>
-    <div class="hedef"><b>Hedefin:</b> ${esc(b.goal)}</div>
-    <p class="ipucu" style="margin-top:12px">Yapman gerekenler: <b>1)</b> Arşivdeki delilleri oku · <b>2)</b> Şüphelileri sorgula, yeni deliller aç · <b>3)</b> Panoda iki delili bağla · <b>4)</b> Raporunu sun.</p>
+    <div class="hedef"><b>${esc(t("case.goal"))}</b> ${esc(b.goal)}</div>
+    <div class="satir" style="margin-top:10px">
+      <label for="v-zorluk" class="ipucu" style="margin:0">Zorluk:</label>
+      <select id="v-zorluk" style="width:auto;min-height:38px">
+        ${Object.values(DIFFICULTIES).map((d) => `<option value="${d.id}" ${g.state.difficulty === d.id ? "selected" : ""}>${esc(t(d.labelKey))}</option>`).join("")}
+      </select>
+    </div>
+    ${U.lastHint ? `<div class="sonuc-kutu iyi" role="status">💡 ${esc(U.lastHint)}</div>` : ""}
     <div class="satir" style="margin-top:12px">
-      <button class="dugme" id="b-rapor" type="button">Raporu sun ⚖️</button>
-      <button class="dugme ikincil" id="b-sifirla" type="button">Baştan başla</button>
+      <button class="dugme" id="b-rapor" type="button">${esc(t("case.submit"))}</button>
+      ${flags.hints ? `<button class="dugme ikincil" id="b-ipucu" type="button" ${hintsLeft <= 0 ? "disabled" : ""}>💡 ${esc(t("case.hint", { left: hintsLeft }))}</button>` : ""}
+      <button class="dugme ikincil" id="b-sifirla" type="button">${esc(t("case.reset"))}</button>
     </div>`;
 }
 
@@ -73,20 +211,46 @@ function cizSorgu() {
   const s = c.suspects.find((x) => x.id === U.seciliSuphe) || c.suspects[0];
   const sorular = c.dialogues.filter((d) => d.suspectId === s.id);
   const konusma = g.state.asked.map((id) => c.dialogues.find((d) => d.id === id)).filter((d) => d && d.suspectId === s.id);
-  const sup = c.suspects.map((x) => `<button class="suphe" type="button" data-suphe="${esc(x.id)}" aria-pressed="${x.id === s.id}">
-      <span class="emoji" aria-hidden="true">${esc(x.emoji || "👤")}</span><b>${esc(x.name)}</b><small>${esc(x.role)}</small></button>`).join("");
+  const diff = DIFFICULTIES[g.state.difficulty] || DIFFICULTIES.dedektif;
+
+  const sup = c.suspects.map((x) => {
+    const celiskiSay = g.contradictionsForSuspect(x.id).length;
+    const isaret = g.state.suspectMarks[x.id];
+    return `<button class="suphe" type="button" data-suphe="${esc(x.id)}" aria-pressed="${x.id === s.id}">
+      ${celiskiSay ? `<span class="celiski-rozet" title="Bulunan çelişki">⚡ ${celiskiSay}</span>` : ""}
+      <span class="emoji" aria-hidden="true">${esc(x.emoji || "👤")}</span>
+      <b>${esc(x.name)} ${isaret ? esc(isaret) : ""}</b>
+      <small>${esc(x.role)}</small></button>`;
+  }).join("");
+
   const sorulanSay = sorular.filter((d) => g.hasAsked(d.id)).length;
+  const celiskiler = flags.confrontation ? g.contradictionsForSuspect(s.id) : [];
+
   $("#p-sorgu").innerHTML = `
-    <h2 id="h-sorgu">🕵️ Sorgu odası</h2>
+    <h2 id="h-sorgu">🕵️ ${esc(t("interrogate.title"))}</h2>
     <p class="ipucu">Bir şüpheli seç, ona soru sor. Cevaplar yeni deliller açabilir.</p>
     <div class="supheliler">${sup}</div>
-    <div class="profil"><b>${esc(s.name)}</b> · ${esc(s.role)}<br>${esc(s.profile)}<br>${(s.traits || []).map((t) => `<span class="etiket">${esc(t)}</span>`).join("")}</div>
-    <div class="ipucu">Sorular (${sorulanSay}/${sorular.length})</div>
-    <div class="sorular">${sorular.map((d) => `<button class="soru ${g.hasAsked(d.id) ? "sorulmus" : ""}" type="button" data-soru="${esc(d.id)}" ${U.yaziyor ? "disabled" : ""}>${esc(d.question)}</button>`).join("")}</div>
+    <div class="profil">
+      <b>${esc(s.name)}</b> · ${esc(s.role)}<br>${esc(s.profile)}<br>
+      ${(s.traits || []).map((tr) => `<span class="etiket">${esc(tr)}</span>`).join("")}
+      <div class="satir" style="margin-top:8px">
+        <span class="ipucu" style="margin:0">İşaret:</span>
+        ${["", "⚠️", "✓", "❓"].map((mk) => `<button type="button" class="dugme ikincil kucuk" data-isaret="${esc(s.id)}:${esc(mk)}" style="min-height:34px;padding:2px 8px">${mk || "Temiz"}</button>`).join("")}
+      </div>
+    </div>
+    ${celiskiler.length ? `<div class="sonuc-kutu kotu">⚡ <b>Yüzleştirme Notu:</b> ${celiskiler.map((x) => esc(x.finding)).join(" ")}</div>` : ""}
+    <div class="ipucu">${esc(t("interrogate.questions", { asked: sorulanSay, total: sorular.length }))}</div>
+    <div class="sorular">${sorular.map((d) => {
+      const kilitli = !g.canAsk(d.id);
+      const ipucuRozet = diff.showQuestionHint && (d.unlocks || []).length && !g.hasAsked(d.id) ? `<span class="etiket">🔓 Delil açar</span>` : "";
+      return `<button class="soru ${g.hasAsked(d.id) ? "sorulmus" : ""} ${kilitli ? "kilitli-soru" : ""}" type="button" data-soru="${esc(d.id)}" ${U.yaziyor || kilitli ? "disabled" : ""}>
+        <span>${kilitli ? `🔒 (${(d.requires || []).join(", ")} gerekli) ` : ""}${esc(d.question)}</span>${ipucuRozet}
+      </button>`;
+    }).join("")}</div>
     <div class="konusma" id="konusma" aria-live="polite">${konusma.map((d) => `
       <div class="balon ben"><span class="kim">Sen</span>${esc(d.question)}</div>
       ${U.bekleyen === d.id ? "" : `<div class="balon o"><span class="kim">${esc(s.name)}</span>${esc(g.state.shown[d.id] || d.answer)}</div>`}`).join("")}
-      ${U.yaziyor === s.id ? `<div class="balon o yaziyor">${esc(s.name)} düşünüyor…</div>` : ""}
+      ${U.yaziyor === s.id ? `<div class="balon o yaziyor">${esc(t("interrogate.thinking", { name: s.name }))}</div>` : ""}
       ${U.aiNotu ? `<div class="ipucu">ℹ️ ${esc(U.aiNotu)}</div>` : ""}</div>`;
   const k = $("#konusma"); if (k) k.scrollTop = k.scrollHeight;
 }
@@ -96,7 +260,7 @@ function slotHtml(id, harf) {
   return `<div class="yuva ${e ? "dolu" : ""}" data-yuva="${harf}" tabindex="0" aria-label="Delil yuvası ${harf}">
     ${e ? `<b>${esc(e.id)} · ${esc(e.title)}</b><small>${esc(e.type)} · ${esc(e.timestamp)}</small>
         <button class="dugme ikincil kucuk" type="button" data-bosalt="${harf}" style="margin-top:6px;align-self:flex-start">Kaldır</button>`
-      : `<small>Delil ${harf}: Arşivden buraya sürükle ya da delildeki “${harf} yuvasına” düğmesini kullan.</small>`}</div>`;
+      : `<small>Delil ${harf}: Arşivden buraya sürükle ya da “${harf} yuvasına” düğmesini kullan.</small>`}</div>`;
 }
 
 function cizPano() {
@@ -104,87 +268,122 @@ function cizPano() {
   const ded = g.deductions();
   const sonuc = U.sonMesaj ? `<div class="sonuc-kutu ${U.sonMesaj.status === "bulundu" ? "iyi" : U.sonMesaj.status === "yinelendi" ? "" : "kotu"}" role="status">${esc(U.sonMesaj.message)}</div>` : "";
   $("#p-pano").innerHTML = `
-    <h2 id="h-pano">🧵 Delil panosu</h2>
+    <h2 id="h-pano">🧵 ${esc(t("board.title"))}</h2>
     <p class="ipucu">İki delili yuvalara koy ve bağla. Gerçek bir bağ varsa çıkarım olarak kayda geçer; çelişkileri de burada yakalarsın.</p>
     <div class="yuva-satir">${slotHtml(U.slotA, "A")}<div class="ip" aria-hidden="true">⟷</div>${slotHtml(U.slotB, "B")}</div>
-    <div class="satir"><button class="dugme" id="b-bagla" type="button" ${U.slotA && U.slotB ? "" : "disabled"}>Delilleri bağla</button></div>
+    <div class="satir">
+      <button class="dugme" id="b-bagla" type="button" ${U.slotA && U.slotB ? "" : "disabled"}>${esc(t("board.link"))}</button>
+      <button class="dugme ikincil kucuk" id="b-geri-al" type="button" ${g.undoStack.length ? "" : "disabled"}>↩️ ${esc(t("board.undo"))}</button>
+    </div>
     ${sonuc}
-    <h3 style="font-size:15px;margin:14px 0 4px">Kurduğun çıkarımlar (${ded.length}/${g.c.deductions.length})</h3>
+    <h3 style="font-size:.9375rem;margin:14px 0 4px">${esc(t("board.deductions", { count: ded.length, total: g.c.deductions.length }))}</h3>
     <div class="cikarimlar">${ded.length ? [...ded].reverse().map((d) => `<div class="cikarim ${d.kind === "çelişki" ? "celiski" : ""}"><b>${esc(d.kind)} · ${esc(d.evidenceIds.join(" ↔ "))}</b>${esc(d.finding)}</div>`).join("")
-      : `<div class="bos">Henüz çıkarım yok. İlk önerin: aynı saatte ya da aynı dosyada buluşan iki delili dene.</div>`}</div>`;
+      : `<div class="bos">${esc(t("board.empty"))}</div>`}</div>`;
+}
+
+function usedInDeductionsSet() {
+  const s = new Set();
+  for (const d of U.game.deductions()) for (const id of d.evidenceIds) s.add(id);
+  return s;
 }
 
 function arsivSuzulmus() {
   const g = U.game; const q = U.arama.trim().toLowerCase();
-  // Yeni açılan deliller en üstte; gerisi saat sırasıyla.
+  const used = usedInDeductionsSet();
   const sirali = [...g.visibleEvidence()].sort((a, b) => (U.yeni.has(b.id) - U.yeni.has(a.id)) || (a.timestamp < b.timestamp ? -1 : 1));
-  return sirali.filter((e) => (U.suzgec === "hepsi" || e.type === U.suzgec || (e.tags || []).includes(U.suzgec))
-    && (!q || [e.title, e.content, e.type, e.source, ...(e.tags || [])].join(" ").toLowerCase().includes(q)));
+  return sirali.filter((e) => {
+    const matchFilter = U.suzgec === "hepsi"
+      || (U.suzgec === "__yeni__" && U.yeni.has(e.id))
+      || (U.suzgec === "__kullanilmamis__" && !used.has(e.id))
+      || e.type === U.suzgec || (e.tags || []).includes(U.suzgec);
+    const matchQ = !q || [e.id, e.title, e.content, e.type, e.source, ...(e.tags || [])].join(" ").toLowerCase().includes(q);
+    return matchFilter && matchQ;
+  });
 }
 
 function cizArsiv() {
   const g = U.game;
-  const turler = ["hepsi", ...new Set(g.c.evidence.map((e) => e.type))];
+  const turler = ["hepsi", "__yeni__", "__kullanilmamis__", ...new Set(g.c.evidence.map((e) => e.type))];
+  const etiketAdi = (v) => v === "hepsi" ? t("archive.all") : v === "__yeni__" ? `${t("archive.onlyNew")} (${U.yeni.size})` : v === "__kullanilmamis__" ? t("archive.onlyUnused") : v;
   const liste = arsivSuzulmus();
   const kilitli = g.lockedCount();
+  const q = U.arama.trim();
   $("#p-arsiv").innerHTML = `
-    <h2 id="h-arsiv">🗄️ Delil arşivi</h2>
+    <h2 id="h-arsiv">🗄️ ${esc(t("archive.title"))}</h2>
     <p class="ipucu">Bir delile dokun, içini oku. Kategoriye göre süz ya da ara.</p>
-    <div class="suzgec" role="group" aria-label="Kategori süzgeci">${turler.map((t) => `<button type="button" data-suzgec="${esc(t)}" aria-pressed="${U.suzgec === t}">${t === "hepsi" ? "Hepsi" : esc(t)}</button>`).join("")}</div>
-    <input class="arama" type="search" id="arama" placeholder="Delillerde ara (ör. svc-sync, 08:42, şema)" value="${esc(U.arama)}" aria-label="Delillerde ara">
+    <div class="suzgec" role="group" aria-label="Kategori süzgeci">${turler.map((v) => `<button type="button" data-suzgec="${esc(v)}" aria-pressed="${U.suzgec === v}">${esc(etiketAdi(v))}</button>`).join("")}</div>
+    <input class="arama" type="search" id="arama" placeholder="${esc(t("archive.searchPlaceholder"))}" value="${esc(U.arama)}" aria-label="Delillerde ara">
     ${liste.length ? liste.map((e) => {
       const acik = U.acik.has(e.id);
+      const not = g.state.notes[e.id] || "";
       return `<article class="delil ${U.yeni.has(e.id) ? "yeni" : ""} ${U.slotA === e.id ? "secili-a" : ""} ${U.slotB === e.id ? "secili-b" : ""}" draggable="true" data-delil="${esc(e.id)}">
         <button class="delil-baslik" type="button" data-ac="${esc(e.id)}" aria-expanded="${acik}">
-          <span><span class="kimlik">${esc(e.id)}</span>${esc(e.title)}<br><span class="tur">${esc(e.type)} · ${esc(e.timestamp)}</span></span><span aria-hidden="true">${acik ? "▾" : "▸"}</span></button>
-        ${acik ? `<div class="delil-govde"><div class="kaynak-satiri">Kaynak: ${esc(e.source || "—")}</div><pre>${esc(e.content)}</pre>
-          <div>${(e.tags || []).map((t) => `<span class="etiket">#${esc(t)}</span>`).join("")}</div>
-          <div class="satir" style="margin-top:8px"><button class="dugme ikincil kucuk" type="button" data-yuvaya="A:${esc(e.id)}">A yuvasına</button><button class="dugme ikincil kucuk" type="button" data-yuvaya="B:${esc(e.id)}">B yuvasına</button></div></div>` : ""}
+          <span><span class="kimlik">${esc(e.id)}</span>${highlightSearch(e.title, q)}${not ? " 📝" : ""}<br><span class="tur">${esc(e.type)} · ${esc(e.timestamp)}</span></span><span aria-hidden="true">${acik ? "▾" : "▸"}</span></button>
+        ${acik ? `<div class="delil-govde"><div class="kaynak-satiri">Kaynak: ${esc(e.source || "—")}</div><pre>${formatEvidenceContent(e.content, q)}</pre>
+          <div>${(e.tags || []).map((tg) => `<span class="etiket">#${esc(tg)}</span>`).join("")}</div>
+          ${flags.notes ? `<input class="not-alani" type="text" data-not="${esc(e.id)}" placeholder="Dedektif notu ekle…" value="${esc(not)}" aria-label="${esc(e.id)} notu">` : ""}
+          <div class="satir" style="margin-top:8px">
+            <button class="dugme ikincil kucuk" type="button" data-hizli-yuva="${esc(e.id)}">+ Boş yuvaya koy</button>
+            <button class="dugme ikincil kucuk" type="button" data-yuvaya="A:${esc(e.id)}">A yuvasına</button>
+            <button class="dugme ikincil kucuk" type="button" data-yuvaya="B:${esc(e.id)}">B yuvasına</button>
+          </div></div>` : ""}
       </article>`;
-    }).join("") : `<div class="bos">Bu süzgece uyan delil yok. Süzgeci “Hepsi” yapmayı dene.</div>`}
-    ${kilitli > 0 ? `<div class="kilitli-not">🔒 ${kilitli} delil daha var. Şüphelilere doğru soruları sorarak ortaya çıkar.</div>` : `<div class="kilitli-not">✅ Bütün delillere ulaştın.</div>`}`;
+    }).join("") : `<div class="bos">${esc(t("archive.empty"))}</div>`}
+    ${kilitli > 0 ? `<div class="kilitli-not">${esc(t("archive.lockedMore", { count: kilitli }))}</div>` : `<div class="kilitli-not">${esc(t("archive.allUnlocked"))}</div>`}`;
 }
 
 function cizZaman() {
-  const g = U.game; const t = g.timeline();
+  const g = U.game; const tl = g.timeline();
   const yuzde = Math.round((g.state.discovered.length / g.c.evidence.length) * 100);
   $("#p-zaman").innerHTML = `
-    <h2 id="h-zaman">⏱️ Olay zaman çizelgesi</h2>
-    <p class="ipucu">Kırmızı noktalar ilan edilmiş olaylardır, mavi noktalar bulduğun delillerdir. Yeni delil bulundukça çizelge dolar.</p>
+    <h2 id="h-zaman">⏱️ ${esc(t("timeline.title"))}</h2>
+    <p class="ipucu">Kırmızı noktalar sabit olaylardır, mavi noktalar bulduğun delillerdir (%${yuzde} tamamlandı).</p>
     <div class="bar" role="progressbar" aria-valuenow="${yuzde}" aria-valuemin="0" aria-valuemax="100" aria-label="Delillere ulaşma oranı"><span style="width:${yuzde}%"></span></div>
-    <ol class="zaman">${t.map((x) => `<li class="${x.kind}"><time>${esc(x.t)}</time>${esc(x.text)}${x.kind === "delil" ? `<br><span class="tur">${esc(x.id)} · ${esc(x.type)}</span>` : ""}</li>`).join("")}</ol>
-    <button class="dugme" id="b-rapor2" type="button" style="width:100%">Raporu sun ⚖️</button>`;
+    <ol class="zaman">${tl.map((x) => `<li class="${x.kind}"><time>${esc(x.t)}</time>${esc(x.text)}${x.kind === "delil" ? `<br><span class="tur">${esc(x.id)} · ${esc(x.type)}</span>` : ""}</li>`).join("")}</ol>
+    <button class="dugme" id="b-rapor2" type="button" style="width:100%">${esc(t("case.submit"))}</button>`;
 }
 
-function cizSekmeNoktalari() { /* mobilde yeni delil gelince Arşiv sekmesine yeşil nokta */
+function cizSekmeNoktalari() {
   $$(".sekmeler button").forEach((b) => { const n = b.querySelector(".nokta"); if (n) n.remove(); });
-  if (U.yeni.size && U.sekme !== "arsiv") { const b = $('.sekmeler [data-sekme="arsiv"]'); if (b) b.insertAdjacentHTML("beforeend", '<span class="nokta" aria-label="yeni delil"></span>'); }
+  if (U.yeni.size && U.sekme !== "arsiv") {
+    const b = $('.sekmeler [data-sekme="arsiv"]');
+    if (b) b.insertAdjacentHTML("beforeend", '<span class="nokta" aria-label="yeni delil"></span>');
+  }
 }
 
-/* ---- Sekmeler (mobil) ---- */
 function sekmeGit(ad) {
+  U.tabScroll[U.sekme] = window.scrollY;
   U.sekme = ad;
   $$(".panel").forEach((p) => p.classList.toggle("etkin", p.dataset.panel === ad));
   $$(".sekmeler button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.sekme === ad)));
   if (ad === "arsiv") { U.yeni.clear(); cizSekmeNoktalari(); }
+  if (U.tabScroll[ad] !== undefined) window.scrollTo(0, U.tabScroll[ad]);
 }
 
-/* ---- Bildirim ---- */
 let tostZamani;
-function tost(m) { const t = $("#tost"); t.textContent = m; t.classList.add("acik"); clearTimeout(tostZamani); tostZamani = setTimeout(() => t.classList.remove("acik"), 3800); }
+function tost(m) {
+  const el = $("#tost"); el.textContent = m; el.classList.add("acik");
+  clearTimeout(tostZamani); tostZamani = setTimeout(() => el.classList.remove("acik"), 3800);
+  announce(m);
+}
+
+function openDialog(d) {
+  U.lastFocus = document.activeElement;
+  d.showModal();
+  d.addEventListener("close", () => { if (U.lastFocus && U.lastFocus.focus) U.lastFocus.focus(); }, { once: true });
+}
 
 /* ---- Olaylar ---- */
 async function soruSor(id) {
   const g = U.game; const d = g.c.dialogues.find((x) => x.id === id);
   const s = g.c.suspects.find((x) => x.id === d.suspectId);
-  if (U.yaziyor) return;
+  if (U.yaziyor || !g.canAsk(id)) return;
   U.yaziyor = s.id; U.bekleyen = id; U.aiNotu = null;
-  // Soru ekranda hemen görünsün; cevap, bekleme bitince gelir.
   g.state.asked.includes(id) || g.state.asked.push(id);
   cizSorgu();
   const bekle = Math.max(0, Number(ayar.delay) || 0) * 1000;
   const [cevap] = await Promise.all([
-    yenidenSoyle({ suspect: s, soru: d.question, kayitliCevap: d.answer, vaka: g.c, ayar }),
+    yenidenSoyle({ suspect: s, soru: d.question, kayitliCevap: d.answer, vaka: g.c, ayar: { ...ayar, ai: ayar.ai && flags.aiEnabled } }),
     new Promise((r) => setTimeout(r, bekle)),
   ]);
   const sonuc = g.ask(id, cevap.metin);
@@ -197,7 +396,13 @@ async function soruSor(id) {
 function yuvayaKoy(harf, id) {
   if (!U.game.state.discovered.includes(id)) return;
   if (harf === "A") U.slotA = id; else U.slotB = id;
-  U.sonMesaj = null; cizPano(); cizArsiv();
+  U.sonMesaj = null; cizPano(); cizArsiv(); cizMiniPano();
+}
+
+function hizliYuvayaKoy(id) {
+  if (!U.slotA || U.slotA === id) yuvayaKoy("A", id);
+  else yuvayaKoy("B", id);
+  tost(`${id} panoya konuldu.`);
 }
 
 function bagla() {
@@ -212,137 +417,314 @@ function raporAc() {
   const r = g.state.report;
   if (r) { sonucGoster(r); return; }
   d.innerHTML = `<form class="d-ic" method="dialog" id="f-rapor">
-    <div class="d-ust"><h2 id="h-sonuc">⚖️ Final raporu</h2><button class="dugme ikincil kucuk" value="kapat" type="submit" aria-label="Kapat">Kapat</button></div>
+    <div class="d-ust"><h2 id="h-sonuc">⚖️ ${esc(t("report.title"))}</h2><button class="dugme ikincil kucuk" value="kapat" type="submit">Kapat</button></div>
     ${g.deductions().length < 3 ? `<p class="uyari">⚠️ Yalnızca ${g.deductions().length} çıkarım kurdun. Delil sunmadan yapılan tahmin tam puan kazandırmaz.</p>` : ""}
     <fieldset><legend>1) Kim sorumlu?</legend>${c.suspects.map((s) => `<label class="secenek"><input type="radio" name="kisi" value="${esc(s.id)}" required><span><b>${esc(s.name)}</b> · ${esc(s.role)}</span></label>`).join("")}</fieldset>
     <fieldset><legend>2) Olayın nedeni nedir?</legend>${c.causes.map((x) => `<label class="secenek"><input type="radio" name="neden" value="${esc(x.id)}" required><span><b>${esc(x.label)}</b><br><small class="ipucu">${esc(x.hint || "")}</small></span></label>`).join("")}</fieldset>
     <fieldset><legend>3) Dayandığın kanıtlar (bulduğun delillerden seç)</legend>${g.visibleEvidence().map((e) => `<label class="secenek"><input type="checkbox" name="kanit" value="${esc(e.id)}"><span><b>${esc(e.id)}</b> · ${esc(e.title)} <small class="ipucu">(${esc(e.type)} · ${esc(e.timestamp)})</small></span></label>`).join("")}</fieldset>
     <fieldset><legend>4) Güven düzeyin</legend>${["düşük", "orta", "yüksek"].map((k) => `<label class="secenek"><input type="radio" name="guven" value="${k}" ${k === "orta" ? "checked" : ""}><span>${k[0].toUpperCase() + k.slice(1)}</span></label>`).join("")}</fieldset>
     <button class="dugme" type="submit" value="sun">Raporu sun</button></form>`;
-  d.showModal();
+  openDialog(d);
   $("#f-rapor").addEventListener("submit", (ev) => {
     if (ev.submitter && ev.submitter.value === "kapat") return;
     ev.preventDefault();
     const f = new FormData(ev.target);
     const rr = g.submit({ suspectId: f.get("kisi"), causeId: f.get("neden"), evidenceIds: f.getAll("kanit"), confidence: f.get("guven") });
+    stats = recordRun(stats, {
+      caseId: c.id, caseTitle: c.title, report: rr, deductions: g.deductions(),
+      hintsUsed: g.state.hintsUsed, difficulty: g.state.difficulty, elapsedSec: g.state.elapsedSec,
+    });
+    depo.write("ak.stats", stats);
     kaydet(); sonucGoster(rr);
   });
+}
+
+function downloadText(filename, content, mime = "text/plain") {
+  const blob = new Blob([content], { type: mime });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = filename; a.click();
+  URL.revokeObjectURL(a.href);
 }
 
 function sonucGoster(r) {
   const g = U.game; const d = $("#d-sonuc"); const c = g.c;
   const adlar = Object.fromEntries(c.suspects.map((s) => [s.id, s.name]));
+  const bd = r.breakdown || {};
   d.innerHTML = `<div class="d-ic">
-    <div class="d-ust"><h2 id="h-sonuc">📋 Sonuç raporu</h2><form method="dialog"><button class="dugme ikincil kucuk" aria-label="Kapat">Kapat</button></form></div>
+    <div class="d-ust"><h2 id="h-sonuc">📋 ${esc(t("report.resultTitle"))}</h2><form method="dialog"><button class="dugme ikincil kucuk">Kapat</button></form></div>
     <div><div class="puan">${r.puan}<small style="font-size:18px;color:var(--soluk)"> / 100</small></div><b>${esc(r.karar)}</b></div>
     <div class="dagilim">
-      <div>Sorumlu<b>${r.kisi ? "✓ doğru" : "✗ yanlış"}</b></div><div>Neden<b>${r.neden ? "✓ doğru" : "✗ yanlış"}</b></div>
-      <div>Zorunlu kanıt<b>${r.kapsam}/${r.gerekliSayisi}</b></div><div>Destek delili<b>${r.destekSayisi}</b></div>
-      <div>İlgisiz delil<b>${r.tuzakSayisi}</b></div><div>Çıkarım<b>${r.cikarim}</b></div></div>
+      <div>Sorumlu<b>${r.kisi ? "✓ +" + (bd.culprit ?? 30) : "✗ 0"}</b></div>
+      <div>Neden<b>${r.neden ? "✓ +" + (bd.cause ?? 20) : "✗ 0"}</b></div>
+      <div>Zorunlu kanıt<b>${r.kapsam}/${r.gerekliSayisi} (+${bd.required ?? 0})</b></div>
+      <div>Destek / Çıkarım<b>+${(bd.support ?? 0) + (bd.deductions ?? 0)}</b></div>
+      <div>Tuzak / İpucu<b>${(bd.decoyPenalty ?? 0) + (bd.hintPenalty ?? 0)}</b></div>
+    </div>
+    ${(r.evidenceRoles || []).length ? `<div><b>Sunulan Kanıtların Rolü:</b><br>${r.evidenceRoles.map((x) => `<span class="rol-etiket rol-${esc(x.role)}">${esc(x.id)}: ${esc(x.role)}</span>`).join("")}</div>` : ""}
     ${r.mesajlar.map((m) => `<div class="sonuc-kutu kotu">${esc(m)}</div>`).join("")}
     <div class="sonuc-kutu">🎚️ ${esc(r.guvenNotu)}</div>
     <h3>Gerçekte ne oldu?</h3><p class="ozet">${esc(r.aciklama)}</p>
     <h3>Olayın zaman çizelgesi</h3>
     <ol class="zaman">${r.zaman.map((x) => `<li><time>${esc(x.t)}</time>${esc(x.text)} <span class="tur">${esc((x.evidence || []).join(", "))}</span></li>`).join("")}</ol>
     <p class="ipucu">Senin seçimin: ${esc(adlar[r.secim.suspectId] || "—")} · ${esc((c.causes.find((x) => x.id === r.secim.causeId) || {}).label || "—")} · kanıt: ${esc(r.secim.evidenceIds.join(", ") || "yok")}</p>
-    <div class="satir"><button class="dugme" id="b-tekrar" type="button">Yeniden dene</button></div></div>`;
-  if (!d.open) d.showModal();
+    <div class="satir">
+      <button class="dugme" id="b-tekrar" type="button">${esc(t("report.retry"))}</button>
+      <button class="dugme ikincil kucuk" id="b-exp-md" type="button">${esc(t("report.exportMd"))}</button>
+      <button class="dugme ikincil kucuk" id="b-exp-json" type="button">${esc(t("report.exportJson"))}</button>
+      <button class="dugme ikincil kucuk" id="b-exp-copy" type="button">${esc(t("report.copy"))}</button>
+      <button class="dugme ikincil kucuk" id="b-exp-print" type="button">${esc(t("report.print"))}</button>
+    </div></div>`;
+  if (!d.open) openDialog(d);
   $("#b-tekrar").addEventListener("click", () => { g.state.report = null; kaydet(); d.close(); raporAc(); });
+  $("#b-exp-md").addEventListener("click", () => downloadText(`${c.id}-rapor.md`, reportToMarkdown(c, r), "text/markdown"));
+  $("#b-exp-json").addEventListener("click", () => downloadText(`${c.id}-rapor.json`, reportToJson(c, r), "application/json"));
+  $("#b-exp-copy").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(reportToClipboardText(c, r)); tost("Rapor panoya kopyalandı."); }
+    catch { tost("Pano erişimi engellendi."); }
+  });
+  $("#b-exp-print").addEventListener("click", () => window.print());
+}
+
+function istatistikAc() {
+  const d = $("#d-istatistik");
+  const sum = summarizeStats(stats);
+  d.innerHTML = `<div class="d-ic">
+    <div class="d-ust"><h2 id="h-istatistik">📊 ${esc(t("nav.stats"))}</h2><form method="dialog"><button class="dugme ikincil kucuk">Kapat</button></form></div>
+    <p class="ipucu">Tüm veriler yalnızca kendi tarayıcında saklanır; hiçbir sunucuya gönderilmez.</p>
+    <div class="dagilim">
+      <div>Çözülen Vaka<b>${sum.solvedCount}</b></div>
+      <div>Toplam Deneme<b>${sum.totalRuns}</b></div>
+      <div>En Yüksek Puan<b>${sum.bestOverall}</b></div>
+      <div>Ortalama Puan<b>${sum.avgScore}</b></div>
+      <div>Rozetler<b>${sum.badgeCount}/${sum.totalBadges}</b></div>
+    </div>
+    <h3>🏅 Başarım Rozetleri</h3>
+    <div class="satir">${BADGES.map((b) => {
+      const kazanildi = (stats.badges || []).includes(b.id);
+      return `<div class="etiket" style="padding:6px 10px;opacity:${kazanildi ? 1 : 0.45}">${b.icon} <b>${esc(t(b.titleKey))}</b> — ${esc(t(b.descKey))}</div>`;
+    }).join("")}</div>
+    ${stats.history?.length ? `<h3>Son Denemeler</h3><ul style="margin:0;padding-left:18px;font-size:.875rem">${stats.history.slice(0, 5).map((h) => `<li><b>${esc(h.caseTitle)}</b>: ${h.score}/100 (${esc(h.karar)}, ${esc(h.difficulty)})</li>`).join("")}</ul>` : ""}
+    <div class="satir"><button class="dugme tehlike kucuk" id="b-stat-sil" type="button">İstatistikleri sıfırla</button></div>
+  </div>`;
+  openDialog(d);
+  $("#b-stat-sil").addEventListener("click", () => { stats = emptyStats(); depo.write("ak.stats", stats); istatistikAc(); tost("İstatistikler sıfırlandı."); });
+}
+
+function kisayolAc() {
+  const d = $("#d-kisayol");
+  d.innerHTML = `<div class="d-ic">
+    <div class="d-ust"><h2 id="h-kisayol">⌨️ Klavye Kısayolları</h2><form method="dialog"><button class="dugme ikincil kucuk">Kapat</button></form></div>
+    <ul style="margin:0;padding-left:18px;display:grid;gap:6px;font-size:.9rem">
+      <li><code>1</code>–<code>5</code>: Mobil sekmeler arası geçiş (Vaka, Arşiv, Sorgu, Pano, Zaman)</li>
+      <li><code>/</code>: Delil arama kutusuna odaklan</li>
+      <li><code>?</code>: Bu kısayol penceresini aç</li>
+      <li><code>Delete</code> / <code>Backspace</code>: Pano yuvasına odaklıyken yuvayı boşalt</li>
+      <li><code>Esc</code>: Açık pencereyi kapat</li>
+    </ul>
+  </div>`;
+  openDialog(d);
 }
 
 function ayarAc() {
   const d = $("#d-ayar");
   const secenekler = U.vakaListesi.map((c) => `<option value="${esc(c.id)}" ${U.game.c.id === c.id ? "selected" : ""}>${esc(c.title)}</option>`).join("");
   d.innerHTML = `<form class="d-ic" method="dialog">
-    <div class="d-ust"><h2 id="h-ayar">⚙️ Ayarlar</h2><button class="dugme ikincil kucuk" aria-label="Kapat">Kapat</button></div>
-    <div class="alan"><label for="a-vaka"><b>Vaka</b></label><select id="a-vaka">${secenekler}</select></div>
-    <fieldset><legend>Yapay zekâ</legend>
-      <label class="secenek"><input type="checkbox" id="a-ai" ${ayar.ai ? "checked" : ""}><span><b>Yapay zekâ ile ifade üslûbu</b><br><small class="ipucu">Kapalıyken oyun bütünüyle kayıtlı ifadelerle çalışır (varsayılan). Açıkken yapay zekâ yalnız cevabın üslûbunu değiştirir; yeni delil ya da yeni saat ekleyemez, eklerse reddedilir.</small></span></label>
-      <div class="alan"><label for="a-key">Gemini API anahtarı (yalnız bu tarayıcıda saklanır)</label><input type="password" id="a-key" autocomplete="off" value="${esc(ayar.key)}" placeholder="AIza…"></div>
-      <div class="alan"><label for="a-model">Model</label><input type="text" id="a-model" value="${esc(ayar.model)}"></div>
-      <div class="alan"><label for="a-sure">Yapay zekâ bekleme sınırı (saniye)</label><input type="number" id="a-sure" min="1" max="60" step="1" value="${esc(ayar.timeout)}"></div>
+    <div class="d-ust"><h2 id="h-ayar">⚙️ ${esc(t("settings.title"))}</h2><button class="dugme ikincil kucuk" type="submit">Kapat</button></div>
+    <div class="satir">
+      <div class="alan" style="flex:1"><label for="a-vaka"><b>Vaka</b></label><select id="a-vaka">${secenekler}</select></div>
+      <div class="alan"><label for="a-dil"><b>Dil</b></label><select id="a-dil"><option value="tr" ${ayar.lang === "tr" ? "selected" : ""}>Türkçe</option><option value="en" ${ayar.lang === "en" ? "selected" : ""}>English</option></select></div>
+    </div>
+    <div class="satir">
+      <div class="alan" style="flex:1"><label for="a-tema"><b>Tema</b></label><select id="a-tema">
+        <option value="auto" ${ayar.theme === "auto" ? "selected" : ""}>Sistem</option>
+        <option value="dark" ${ayar.theme === "dark" ? "selected" : ""}>Koyu</option>
+        <option value="light" ${ayar.theme === "light" ? "selected" : ""}>Açık</option>
+      </select></div>
+      <div class="alan" style="flex:1"><label for="a-font"><b>Yazı Boyutu</b></label><select id="a-font">
+        <option value="normal" ${ayar.font === "normal" ? "selected" : ""}>Normal</option>
+        <option value="large" ${ayar.font === "large" ? "selected" : ""}>Büyük</option>
+        <option value="xlarge" ${ayar.font === "xlarge" ? "selected" : ""}>Çok Büyük</option>
+      </select></div>
+    </div>
+    <fieldset><legend>Kriz & Erişilebilirlik Anahtarları</legend>
+      <label class="secenek"><input type="checkbox" id="f-timer" ${flags.timer ? "checked" : ""}><span><b>Vaka zamanlayıcısı</b> (demo testi için süre ayarlanabilir)</span></label>
+      <div class="alan"><label for="f-timer-sec">Zamanlayıcı süresi (saniye, min 10)</label><input type="number" id="f-timer-sec" min="10" max="7200" value="${esc(flags.timerSeconds)}"></div>
+      <label class="secenek"><input type="checkbox" id="f-hints" ${flags.hints ? "checked" : ""}><span>İpucu sistemi etkin</span></label>
+      <label class="secenek"><input type="checkbox" id="f-stats" ${flags.stats ? "checked" : ""}><span>Yerel istatistikler etkin</span></label>
+      <label class="secenek"><input type="checkbox" id="f-hc" ${flags.highContrast ? "checked" : ""}><span>Yüksek kontrast modu</span></label>
+      <label class="secenek"><input type="checkbox" id="f-rm" ${flags.reducedMotion ? "checked" : ""}><span>Hareketi azalt</span></label>
     </fieldset>
-    <div class="alan"><label for="a-gecikme"><b>Cevap gecikmesi (saniye)</b> — şüphelinin “düşünme” süresi; 0 yaparsan anında cevap verir</label><input type="number" id="a-gecikme" min="0" max="10" step="0.1" value="${esc(ayar.delay)}"></div>
-    <fieldset><legend>Kendi vakanı yükle (JSON)</legend>
+    <fieldset><legend>Yapay zekâ (İsteğe bağlı)</legend>
+      <label class="secenek"><input type="checkbox" id="a-ai" ${ayar.ai ? "checked" : ""}><span><b>Yapay zekâ ile ifade üslûbu</b><br><small class="ipucu">Kapalıyken oyun bütünüyle kayıtlı ifadelerle çalışır.</small></span></label>
+      <div class="alan"><label for="a-key">Gemini API anahtarı (yalnız bu tarayıcıda saklanır)</label><input type="password" id="a-key" autocomplete="off" value="${esc(ayar.key)}" placeholder="AIza…"></div>
+      <div class="satir">
+        <div class="alan" style="flex:1"><label for="a-model">Model</label><input type="text" id="a-model" value="${esc(ayar.model)}"></div>
+        <div class="alan"><label for="a-sure">Zaman aşımı (sn)</label><input type="number" id="a-sure" min="1" max="60" value="${esc(ayar.timeout)}"></div>
+        <div class="alan"><label for="a-gecikme">Cevap gecikmesi (sn)</label><input type="number" id="a-gecikme" min="0" max="10" step="0.1" value="${esc(ayar.delay)}"></div>
+      </div>
+      <button class="dugme ikincil kucuk" type="button" id="a-key-sil">API Anahtarını Temizle</button>
+    </fieldset>
+    <fieldset><legend>Vaka JSON & Yedekleme</legend>
       <input type="file" id="a-dosya" accept="application/json,.json" aria-label="Vaka JSON dosyası seç">
       <div id="a-dosya-sonuc" role="status"></div>
-      <p class="ipucu">Şema <code>data/case1.json</code> dosyasındadır. Dosya yüklenmeden önce denetlenir; hata varsa satır satır söylenir.</p>
-      <button class="dugme ikincil kucuk" type="button" id="a-ozel-sil">Yüklenen vakayı sil</button></fieldset>
-    <div class="satir"><button class="dugme" type="submit" id="a-kaydet" value="kaydet">Kaydet</button></div></form>`;
-  d.showModal();
+      <div class="satir" style="margin-top:8px">
+        <button class="dugme ikincil kucuk" type="button" id="a-demo">Jüri Demo İlerlemesi Yükle</button>
+        <button class="dugme ikincil kucuk" type="button" id="a-yedek-indir">Durumu Dışa Aktar</button>
+        <a class="dugme ikincil kucuk" href="editor.html">🛠️ Vaka Editörü</a>
+        <button class="dugme ikincil kucuk" type="button" id="a-ozel-sil">Özel Vakayı Sil</button>
+      </div>
+    </fieldset>
+    <div class="satir"><button class="dugme" type="submit" id="a-kaydet" value="kaydet">${esc(t("settings.save"))}</button></div></form>`;
+  openDialog(d);
+
+  $("#a-key-sil").addEventListener("click", () => { $("#a-key").value = ""; ayar.key = ""; depo.write("ak.ayar", ayar); tost("API anahtarı silindi."); });
+  $("#a-demo").addEventListener("click", () => {
+    const g = U.game;
+    for (const dlg of g.c.dialogues.filter((x) => (x.unlocks || []).length)) { if (g.canAsk(dlg.id)) g.ask(dlg.id); }
+    for (const ded of g.c.deductions.slice(0, 3)) g.link(ded.evidenceIds[0], ded.evidenceIds[1]);
+    kaydet(); hepsiniCiz(); d.close(); tost("🎯 Jüri demo ilerlemesi yüklendi.");
+  });
+  $("#a-yedek-indir").addEventListener("click", () => {
+    const bundle = depo.exportBundle({ settings: ayar, flags, stats, saves: { [U.game.c.id]: U.game.state } });
+    downloadText("dedektif-yedek.json", JSON.stringify(bundle, null, 2), "application/json");
+  });
   $("#a-dosya").addEventListener("change", async (ev) => {
     const f = ev.target.files[0]; const s = $("#a-dosya-sonuc"); if (!f) return;
     try {
       const j = JSON.parse(await f.text()); const v = validateCase(j);
       if (!v.ok) { s.innerHTML = `<p class="hata">Vaka geçersiz:</p><ul>${v.errors.map((e) => `<li class="hata">${esc(e)}</li>`).join("")}</ul>`; return; }
-      depo.yaz("ak.ozelVaka", j);
+      depo.write("ak.ozelVaka", j);
       U.vakaListesi = U.vakaListesi.filter((c) => c.id !== j.id).concat([j]);
-      s.innerHTML = `<p style="color:var(--iyi)">✓ “${esc(j.title)}” yüklendi.</p>${v.warnings.map((w) => `<p class="uyari">⚠️ ${esc(w)}</p>`).join("")}`;
+      s.innerHTML = `<p style="color:var(--iyi)">✓ “${esc(j.title)}” yüklendi.</p>`;
       $("#a-vaka").innerHTML = U.vakaListesi.map((c) => `<option value="${esc(c.id)}" ${j.id === c.id ? "selected" : ""}>${esc(c.title)}</option>`).join("");
-    } catch (e) { s.innerHTML = `<p class="hata">Dosya okunamadı: geçerli bir JSON değil (${esc(e.message)}).</p>`; }
+    } catch (e) { s.innerHTML = `<p class="hata">Dosya okunamadı (${esc(e.message)}).</p>`; }
   });
-  $("#a-ozel-sil").addEventListener("click", () => { depo.sil("ak.ozelVaka"); location.reload(); });
+  $("#a-ozel-sil").addEventListener("click", () => { depo.remove("ak.ozelVaka"); location.reload(); });
   $("#a-kaydet").addEventListener("click", () => {
-    ayar = { ...ayar, ai: $("#a-ai").checked, key: $("#a-key").value.trim(), model: $("#a-model").value.trim() || VARSAYILAN_AYAR.model,
-      timeout: Number($("#a-sure").value) || 8, delay: Math.max(0, Number($("#a-gecikme").value) || 0) };
-    depo.yaz("ak.ayar", ayar);
+    ayar = {
+      ...ayar, ai: $("#a-ai").checked, key: $("#a-key").value.trim(),
+      model: $("#a-model").value.trim() || VARSAYILAN_AYAR.model,
+      timeout: Number($("#a-sure").value) || 8, delay: Math.max(0, Number($("#a-gecikme").value) || 0),
+      theme: $("#a-tema").value, font: $("#a-font").value, lang: $("#a-dil").value,
+    };
+    flags = {
+      ...flags, aiEnabled: ayar.ai, timer: $("#f-timer").checked,
+      timerSeconds: Math.max(10, Number($("#f-timer-sec").value) || 900),
+      hints: $("#f-hints").checked, stats: $("#f-stats").checked,
+      highContrast: $("#f-hc").checked, reducedMotion: $("#f-rm").checked,
+    };
+    depo.write("ak.ayar", ayar);
+    depo.write("ak.flags", flags);
+    applyPreferences();
     const secili = $("#a-vaka").value;
     if (secili !== U.game.c.id) oyunuBaslat(U.vakaListesi.find((c) => c.id === secili));
-    tost("Ayarlar kaydedildi.");
+    else { hepsiniCiz(); startTimer(); }
+    tost(t("settings.saved"));
   });
 }
 
 function rehberAc() {
   const d = $("#d-rehber");
   d.innerHTML = `<div class="d-ic"><div class="d-ust"><h2 id="h-rehber">🔎 Nasıl oynanır?</h2><form method="dialog"><button class="dugme ikincil kucuk">Kapat</button></form></div>
-    <p><b>Sen bir dedektifsin.</b> Bir şirketin öneri algoritması lansman sabahı çöktü. Dört kişi ofiste ve ilk bakışta suçlu görünen kişi, gerçek sorumlu olmayabilir.</p>
-    <ol><li><b>Arşivi oku.</b> E-posta, sistem logu, toplantı notu ve ekran görüntüleri… Saatlere dikkat et.</li>
+    <p><b>Sen bir dedektifsin.</b> Olay saatinde sistemde izler ve dört şüpheli var. İlk bakışta suçlu görünen kişi gerçek sorumlu olmayabilir.</p>
+    <ol><li><b>Arşivi oku.</b> Log, e-posta ve ekran görüntülerindeki saatlere dikkat et.</li>
       <li><b>Sorgula.</b> Her şüpheliye sorular sor. Doğru soru gizli bir delili açar (🔓).</li>
-      <li><b>Bağla.</b> İki delili panodaki A ve B yuvalarına koy. Gerçek bir ilişki ya da çelişki varsa çıkarım olarak kaydedilir.</li>
-      <li><b>Raporu sun.</b> Sorumluyu, nedeni, dayandığın kanıtları ve ne kadar emin olduğunu seç. Kanıtsız doğru tahmin tam puan getirmez.</li></ol>
-    <p class="ipucu">İpucu: Bir kişinin ifadesi ile kayıtlar çelişiyorsa, çelişen iki delili bağlamayı dene. Çelişki ağırlıklı bir ipucudur.</p>
+      <li><b>Bağla.</b> İki delili panodaki A ve B yuvalarına koy. İlişki ya da çelişki çıkarım olarak kaydedilir.</li>
+      <li><b>Raporu sun.</b> Sorumluyu, nedeni, dayandığın kanıtları ve güven düzeyini seç.</li></ol>
+    <label class="secenek"><input type="checkbox" id="r-tekrar" ${depo.read("ak.rehberGorulduu", false) ? "checked" : ""}><span>Bir daha otomatik gösterme</span></label>
     <button class="dugme" id="b-basla" type="button">Anladım, başlayalım</button></div>`;
-  d.showModal();
-  $("#b-basla").addEventListener("click", () => { depo.yaz("ak.rehberGorulduu", true); d.close(); });
+  openDialog(d);
+  $("#b-basla").addEventListener("click", () => { depo.write("ak.rehberGorulduu", true); d.close(); });
 }
 
 function olaylariBagla() {
   document.addEventListener("click", (ev) => {
-    const t = ev.target.closest("button, [data-yuva]"); if (!t) return;
-    if (t.dataset.suphe) { U.seciliSuphe = t.dataset.suphe; U.aiNotu = null; cizSorgu(); }
-    else if (t.dataset.soru) soruSor(t.dataset.soru);
-    else if (t.dataset.ac) { const i = t.dataset.ac; U.acik.has(i) ? U.acik.delete(i) : U.acik.add(i); U.yeni.delete(i); cizArsiv(); }
-    else if (t.dataset.suzgec) { U.suzgec = t.dataset.suzgec; cizArsiv(); }
-    else if (t.dataset.yuvaya) { const [h, id] = t.dataset.yuvaya.split(":"); yuvayaKoy(h, id); tost(`${id}, ${h} yuvasına konuldu.`); }
-    else if (t.dataset.bosalt) { if (t.dataset.bosalt === "A") U.slotA = null; else U.slotB = null; cizPano(); cizArsiv(); }
-    else if (t.id === "b-bagla") bagla();
-    else if (t.id === "b-rapor" || t.id === "b-rapor2") raporAc();
-    else if (t.id === "b-sifirla") { if (confirm("Bütün ilerlemen silinecek. Emin misin?")) { U.game.reset(); depo.sil("ak.kayit." + U.game.c.id); U.slotA = U.slotB = null; U.sonMesaj = null; hepsiniCiz(); tost("Vaka sıfırlandı."); } }
-    else if (t.id === "b-ayar") ayarAc();
-    else if (t.id === "b-rehber") rehberAc();
-    else if (t.dataset.sekme) sekmeGit(t.dataset.sekme);
+    const tEl = ev.target.closest("button, [data-yuva]"); if (!tEl) return;
+    if (tEl.dataset.suphe) { U.seciliSuphe = tEl.dataset.suphe; U.aiNotu = null; cizSorgu(); }
+    else if (tEl.dataset.vakaSec) {
+      const c = U.vakaListesi.find((x) => x.id === tEl.dataset.vakaSec);
+      if (c && c.id !== U.game.c.id) { oyunuBaslat(c); tost(`Vaka açıldı: ${c.title}`); }
+    }
+    else if (tEl.dataset.isaret) {
+      const [sid, mk] = tEl.dataset.isaret.split(":");
+      U.game.setSuspectMark(sid, mk); kaydet(); cizSorgu();
+    }
+    else if (tEl.dataset.soru) soruSor(tEl.dataset.soru);
+    else if (tEl.dataset.ac) { const i = tEl.dataset.ac; U.acik.has(i) ? U.acik.delete(i) : U.acik.add(i); U.yeni.delete(i); cizArsiv(); }
+    else if (tEl.dataset.suzgec) { U.suzgec = tEl.dataset.suzgec; cizArsiv(); }
+    else if (tEl.dataset.hizliYuva) hizliYuvayaKoy(tEl.dataset.hizliYuva);
+    else if (tEl.dataset.yuvaya) { const [h, id] = tEl.dataset.yuvaya.split(":"); yuvayaKoy(h, id); tost(`${id}, ${h} yuvasına konuldu.`); }
+    else if (tEl.dataset.bosalt) { if (tEl.dataset.bosalt === "A") U.slotA = null; else U.slotB = null; cizPano(); cizArsiv(); cizMiniPano(); }
+    else if (tEl.id === "b-bagla" || tEl.id === "b-mini-bagla") bagla();
+    else if (tEl.id === "b-geri-al") { if (U.game.undo()) { kaydet(); hepsiniCiz(); tost("Son işlem geri alındı."); } }
+    else if (tEl.id === "b-ipucu") {
+      const h = U.game.getHint(U.game.state.hintsUsed >= 1 ? 2 : 1);
+      if (h.ok) { U.lastHint = h.text; kaydet(); cizVaka(); tost("💡 İpucu hazır."); } else tost(h.message);
+    }
+    else if (tEl.id === "b-rapor" || tEl.id === "b-rapor2") raporAc();
+    else if (tEl.id === "b-sifirla") { if (confirm("Bütün ilerlemen silinecek. Emin misin?")) { U.game.reset(); depo.remove("ak.kayit." + U.game.c.id); U.slotA = U.slotB = null; U.sonMesaj = null; U.lastHint = null; hepsiniCiz(); tost("Vaka sıfırlandı."); } }
+    else if (tEl.id === "b-ayar") ayarAc();
+    else if (tEl.id === "b-rehber") rehberAc();
+    else if (tEl.id === "b-istatistik") istatistikAc();
+    else if (tEl.id === "b-kisayol") kisayolAc();
+    else if (tEl.dataset.sekme) sekmeGit(tEl.dataset.sekme);
   });
-  document.addEventListener("input", (ev) => { if (ev.target.id === "arama") { U.arama = ev.target.value; const pos = ev.target.selectionStart; cizArsiv(); const a = $("#arama"); a.focus(); a.setSelectionRange(pos, pos); } });
-  // Sürükle-bırak
-  document.addEventListener("dragstart", (ev) => { const d = ev.target.closest("[data-delil]"); if (d) { ev.dataTransfer.setData("text/plain", d.dataset.delil); ev.dataTransfer.effectAllowed = "copy"; } });
+
+  document.addEventListener("change", (ev) => {
+    if (ev.target.id === "v-zorluk") {
+      U.game.setDifficulty(ev.target.value); kaydet(); cizVaka(); cizSorgu(); tost(`Zorluk: ${ev.target.value}`);
+    }
+  });
+
+  document.addEventListener("input", (ev) => {
+    if (ev.target.id === "arama") {
+      U.arama = ev.target.value;
+      clearTimeout(searchDebounce);
+      searchDebounce = setTimeout(() => {
+        const pos = ev.target.selectionStart;
+        cizArsiv();
+        const a = $("#arama"); if (a) { a.focus(); a.setSelectionRange(pos, pos); }
+      }, 60);
+    } else if (ev.target.dataset.not) {
+      U.game.setNote(ev.target.dataset.not, ev.target.value);
+      kaydet();
+    }
+  });
+
+  document.addEventListener("dragstart", (ev) => { const d = ev.target.closest("[data-delil]"); if (d) { d.classList.add("surukleniyor"); ev.dataTransfer.setData("text/plain", d.dataset.delil); ev.dataTransfer.effectAllowed = "copy"; } });
+  document.addEventListener("dragend", (ev) => { const d = ev.target.closest("[data-delil]"); if (d) d.classList.remove("surukleniyor"); });
   document.addEventListener("dragover", (ev) => { const y = ev.target.closest("[data-yuva]"); if (y) { ev.preventDefault(); y.classList.add("tutuyor"); } });
   document.addEventListener("dragleave", (ev) => { const y = ev.target.closest("[data-yuva]"); if (y) y.classList.remove("tutuyor"); });
   document.addEventListener("drop", (ev) => { const y = ev.target.closest("[data-yuva]"); if (!y) return; ev.preventDefault(); y.classList.remove("tutuyor"); yuvayaKoy(y.dataset.yuva, ev.dataTransfer.getData("text/plain")); });
-  // Klavye: yuvaya odaklıyken Delete ile boşalt
-  document.addEventListener("keydown", (ev) => { const y = ev.target.closest && ev.target.closest("[data-yuva]"); if (y && (ev.key === "Delete" || ev.key === "Backspace")) { if (y.dataset.yuva === "A") U.slotA = null; else U.slotB = null; cizPano(); cizArsiv(); } });
+
+  document.addEventListener("keydown", (ev) => {
+    const tag = ev.target.tagName;
+    const typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+    const y = ev.target.closest && ev.target.closest("[data-yuva]");
+    if (y && (ev.key === "Delete" || ev.key === "Backspace")) { if (y.dataset.yuva === "A") U.slotA = null; else U.slotB = null; cizPano(); cizArsiv(); cizMiniPano(); return; }
+    if (typing) return;
+    if (ev.key === "?") { ev.preventDefault(); kisayolAc(); }
+    else if (ev.key === "/") { ev.preventDefault(); sekmeGit("arsiv"); setTimeout(() => $("#arama")?.focus(), 20); }
+    else if (["1", "2", "3", "4", "5"].includes(ev.key)) {
+      const map = ["vaka", "arsiv", "sorgu", "pano", "zaman"];
+      sekmeGit(map[Number(ev.key) - 1]);
+    }
+  });
 }
 
 async function basla() {
+  applyPreferences();
   olaylariBagla();
+  if ("serviceWorker" in navigator) { navigator.serviceWorker.register("./sw.js").catch(() => {}); }
   U.vakaListesi = await vakalariYukle();
   if (!U.vakaListesi.length) {
-    $("#ana").innerHTML = `<div class="panel" style="grid-column:1/-1"><h2>Vaka yüklenemedi</h2><p class="ipucu">Vaka dosyası okunamadı. Sayfayı yenile; sorun sürerse sayfayı bir web sunucusu üzerinden aç (dosyadan açma, tarayıcı kısıtı yüzünden çalışmaz).</p><button class="dugme" onclick="location.reload()">Yeniden dene</button></div>`;
+    $("#ana").innerHTML = `<div class="panel" style="grid-column:1/-1"><h2>Vaka yüklenemedi</h2><p class="ipucu">Vaka dosyası okunamadı. Sayfayı yenile veya bir JSON vaka dosyası yükle.</p><div class="satir"><button class="dugme" onclick="location.reload()">Yeniden dene</button><a class="dugme ikincil" href="editor.html">Vaka Editörünü Aç</a></div></div>`;
     return;
   }
-  const son = depo.oku("ak.sonVaka", null);
+  const son = urlOv.caseId || depo.read("ak.sonVaka", null);
   oyunuBaslat(U.vakaListesi.find((c) => c.id === son) || U.vakaListesi[0]);
   sekmeGit("vaka");
-  if (!depo.oku("ak.rehberGorulduu", false)) rehberAc();
+  if (!depo.read("ak.rehberGorulduu", false)) rehberAc();
 }
-window.addEventListener("beforeunload", () => depo.yaz("ak.sonVaka", U.game && U.game.c.id));
+window.addEventListener("beforeunload", () => depo.write("ak.sonVaka", U.game && U.game.c.id));
 basla();

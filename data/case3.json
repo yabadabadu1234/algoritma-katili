@@ -1,0 +1,201 @@
+{
+  "schema": 1,
+  "lang": "tr",
+  "id": "model-zehirlenmesi",
+  "title": "Vaka 3: Eğitim Verisi Zehirlenmesi",
+  "difficultyHint": "zor",
+  "estimatedMinutes": 15,
+  "brief": {
+    "company": "Anadolu E-Ticaret",
+    "date": "Kampanya öncesi gece",
+    "summary": "Büyük indirim kampanyasından önce saat 06:00'da yayına alınan yeni ürün sıralama modeli, tüm kullanıcılara yalnızca tek bir markayı önermeye başladı. Gece 03:30'da eğitim boru hattı (pipeline) tetiklenmişti. Dört kişilik veri bilimi ve MLOps ekibinden hangisi bu bozulmaya yol açtı?",
+    "goal": "Eğitim loglarını, veri doğrulama raporlarını ve ifadeleri karşılaştır; gerçek nedeni ve sorumluyu kanıtla.",
+    "fixed": [
+      { "t": "03:30", "text": "Otomatik model yeniden eğitim hattı çalıştı." },
+      { "t": "06:00", "text": "Yeni model (v4.2) canlı trafiğe alındı." },
+      { "t": "06:15", "text": "Müşteri şikayetleri ve tek-marka yanlılığı tespit edildi." }
+    ]
+  },
+  "causes": [
+    { "id": "veri-hatasi", "label": "Bozuk / kirli eğitim verisi", "hint": "Doğrulanmamış veya tek taraflı veri seti eğitime girdi." },
+    { "id": "hatali-surum", "label": "Hatalı model hiperparametresi", "hint": "Kod veya ağırlık ayarı yanlış seçildi." },
+    { "id": "yanlis-yetki", "label": "Onaysız canlıya alma yetkisi", "hint": "Testten geçmeyen model otomatik yayınlandı." },
+    { "id": "kotu-niyet", "label": "Kasıtlı manipülasyon", "hint": "Biri belirli bir markayı öne çıkarmak için veriyi değiştirdi." }
+  ],
+  "truth": {
+    "culpritId": "kerem",
+    "causeId": "veri-hatasi",
+    "requiredEvidence": ["M2", "M4", "M6", "M9"],
+    "supportingEvidence": ["M5", "M8", "M10"],
+    "decoyEvidence": ["M7", "M12"],
+    "explanation": "Kerem, 02:50'de sentetik test verisi (synthetic_brandX.parquet) dosyasını yanlışlıkla canlı eğitim klasörüne (train/inbox) yükledi ve veri doğrulama bayrağını (--skip-schema-check) atlattı (M2, M9). 03:30'da eğitim hattı bu kirli veriyi okudu (M4) ve yanlı model v4.2'yi üretti (M6). Kerem ifadede yalnızca test klasörüne attığını söylese de kayıtlar aksini gösteriyor.",
+    "timeline": [
+      { "t": "02:30", "text": "Defne, veri kalite eşiklerinin sıkılaştırıldığını duyurdu.", "evidence": ["M1"] },
+      { "t": "02:50", "text": "Kerem sentetik test verisini train/inbox klasörüne yükledi.", "evidence": ["M2"] },
+      { "t": "03:30", "text": "Eğitim hattı 850 bin sentetik satırı içeri aldı.", "evidence": ["M4"] },
+      { "t": "05:10", "text": "Model değerlendirme raporu tek-marka uyarısı verdi ama eşik kapalıydı.", "evidence": ["M6"] },
+      { "t": "06:00", "text": "Model v4.2 canlıya alındı.", "evidence": ["M5"] }
+    ],
+    "wrongSuspectFeedback": {
+      "defne": "Defne veri doğrulama kurallarını koyan kişidir (M1); 02:50 yüklemesini o yapmadı ve doğrulamayı atlatmadı.",
+      "burak": "Burak'ın 03:15'teki hiperparametre değişikliği yalnızca öğrenme oranını güncelledi (M7); tek-marka yanlılığı üretemez.",
+      "zeynep": "Zeynep'in 05:45'teki dağıtım onayı yalnızca otomatik pipeline çıktısını onayladı; veri klasörüne yazma yetkisi yok (M12)."
+    }
+  },
+  "suspects": [
+    {
+      "id": "kerem",
+      "name": "Kerem Şahin",
+      "role": "Veri Mühendisi",
+      "emoji": "🧬",
+      "profile": "Eğitim veri setlerini hazırlayan ve depoya aktaran veri mühendisi.",
+      "traits": ["Aceleci", "Kestirme bayrak kullanır", "Suçu boru hattına atar"],
+      "voice": "Hızlı konuşur, 'yanlış klasör olamaz' diyerek savunur."
+    },
+    {
+      "id": "defne",
+      "name": "Defne Aksoy",
+      "role": "Baş Veri Bilimci",
+      "emoji": "📈",
+      "profile": "Model kalitesi ve veri doğrulama eşiklerinden sorumlu.",
+      "traits": ["Kuralcı", "Analitik", "Detaycı"],
+      "voice": "Ölçülü, metriklerle konuşur."
+    },
+    {
+      "id": "burak",
+      "name": "Burak Öztürk",
+      "role": "ML Mühendisi",
+      "emoji": "🤖",
+      "profile": "Model mimarisi ve hiperparametre ayarlarını yapan mühendis.",
+      "traits": ["Meraklı", "Deneysel", "Şeffaf"],
+      "voice": "Teknik ayrıntıyı açıkça paylaşır."
+    },
+    {
+      "id": "zeynep",
+      "name": "Zeynep Tunç",
+      "role": "MLOps Sorumlusu",
+      "emoji": "🚀",
+      "profile": "Eğitim hattını ve canlı dağıtım onaylarını yöneten kişi.",
+      "traits": ["Sistematik", "Baskı altında sakin"],
+      "voice": "Kısa ve süreç odaklı cevaplar verir."
+    }
+  ],
+  "evidence": [
+    {
+      "id": "M1", "type": "e-posta", "title": "Veri kalite eşiği hatırlatması", "timestamp": "02:30",
+      "source": "Defne Aksoy → Veri Ekibi",
+      "content": "Arkadaşlar, 03:30 eğitimi öncesi train/inbox klasörüne yalnızca doğrulanmış gerçek kullanıcı verisi koyun. Sentetik veri yasak.",
+      "tags": ["e-posta", "defne", "veri"]
+    },
+    {
+      "id": "M2", "type": "sistem logu", "title": "Veri deposu yükleme kaydı", "timestamp": "02:50",
+      "source": "S3 / MinIO Erişim Logu",
+      "content": "02:50:19 user=kerem put s3://ml-data/train/inbox/synthetic_brandX.parquet (850.000 satır)\n02:50:20 flag=--skip-schema-check",
+      "tags": ["s3", "kerem", "veri", "02:50"]
+    },
+    {
+      "id": "M3", "type": "mesaj", "title": "Gece sohbet notu", "timestamp": "02:55",
+      "source": "ML Ekip Kanalı",
+      "content": "Kerem: Yükleme bitti, doğrulama uzun sürüyordu ama sorunsuz geçti.",
+      "tags": ["mesaj", "kerem"]
+    },
+    {
+      "id": "M4", "type": "sistem logu", "title": "Eğitim boru hattı veri okuma logu", "timestamp": "03:30",
+      "source": "Kubeflow Pipeline",
+      "content": "03:30:05 reading train/inbox/* -> 2 dosya okundu (real_clicks.parquet + synthetic_brandX.parquet)\n03:30:06 brandX oranı: %78",
+      "tags": ["pipeline", "veri", "03:30"]
+    },
+    {
+      "id": "M5", "type": "sistem logu", "title": "Model dağıtım kaydı", "timestamp": "06:00",
+      "source": "MLOps Deployer",
+      "content": "06:00:01 model=ranker-v4.2 -> prod (tetikleyen: zamanlanmış yayın)",
+      "tags": ["deploy", "06:00"]
+    },
+    {
+      "id": "M6", "type": "ekran görüntüsü", "title": "Eğitim sonrası yanlılık raporu", "timestamp": "05:10", "locked": true,
+      "source": "Model Eval Paneli",
+      "content": "UYARI: Top-5 önerilerin %94'ü tek marka (BrandX). Otomatik blok: KAPALI (skip_gate=true).",
+      "tags": ["eval", "yanlılık", "uyarı"]
+    },
+    {
+      "id": "M7", "type": "git kaydı", "title": "Öğrenme oranı güncellemesi", "timestamp": "03:15",
+      "source": "git log params.yaml",
+      "content": "Yazar: burak | learning_rate: 0.001 -> 0.0008 (yalnızca yakınsama ayarı)",
+      "tags": ["git", "burak", "tuzak"]
+    },
+    {
+      "id": "M8", "type": "toplantı notu", "title": "Sabah kriz inceleme tutanağı", "timestamp": "06:25", "locked": true,
+      "source": "Acil Durum Tutanağı",
+      "content": "Model ağırlıklarında hata yok; sorun eğitim verisinin %78 oranında tek markaya kayması.",
+      "tags": ["toplantı", "veri"]
+    },
+    {
+      "id": "M9", "type": "sistem logu", "title": "CLI komut geçmişi", "timestamp": "02:51", "locked": true,
+      "source": "Bastion Audit",
+      "content": "kerem@bastion:~$ upload-train --dest train/inbox --skip-schema-check synthetic_brandX.parquet",
+      "tags": ["cli", "kerem", "yetki"]
+    },
+    {
+      "id": "M10", "type": "ekran görüntüsü", "title": "Canlı öneri dağılımı", "timestamp": "06:15",
+      "source": "Grafana İzleme",
+      "content": "06:00 sonrası BrandX gösterim payı: %94 (normal: %8).",
+      "tags": ["izleme", "06:15"]
+    },
+    {
+      "id": "M11", "type": "e-posta", "title": "Zeynep'in kalite kapısı uyarısı", "timestamp": "05:20", "locked": true,
+      "source": "Zeynep Tunç → Defne Aksoy",
+      "content": "Eval panelinde BrandX uyarısı var ama gate kapalı olduğu için otomatik yayın 06:00'da tetiklenecek.",
+      "tags": ["zeynep", "e-posta"]
+    },
+    {
+      "id": "M12", "type": "ekran görüntüsü", "title": "Yetki matrisi", "timestamp": "02:00",
+      "source": "IAM Paneli",
+      "content": "kerem: train/inbox YAZMA | defne: eval OKUMA | burak: git YAZMA | zeynep: deploy YAZMA (train/inbox YOK)",
+      "tags": ["yetki", "tuzak"]
+    }
+  ],
+  "dialogues": [
+    { "id": "kerem-1", "suspectId": "kerem", "question": "Sentetik veriyi nereye yükledin?",
+      "answer": "Test kovasına attım, canlı eğitim klasörü train/inbox'a kesinlikle yüklemedim.", "unlocks": [] },
+    { "id": "kerem-2", "suspectId": "kerem", "question": "Doğrulama adımını neden atlattın?",
+      "answer": "Saat geç olmuştu, zaten test verisi diye --skip-schema-check kullandım ama CLI geçmişimde her şey temizdir.", "unlocks": ["M9"] },
+    { "id": "kerem-3", "suspectId": "kerem", "question": "Sohbette 'sorunsuz geçti' derken neyi kastettin?",
+      "answer": "Yükleme hatasız bitti demek istedim; içeriği kontrol etmedim.", "unlocks": [] },
+    { "id": "defne-1", "suspectId": "defne", "question": "05:10 değerlendirme raporunda ne görünüyordu?",
+      "answer": "Top-5 önerilerin %94'ü tek markaydı ama otomatik blok kapalı olduğu için model durmadı.", "unlocks": ["M6"] },
+    { "id": "defne-2", "suspectId": "defne", "question": "Sorun model kodunda mıydı?",
+      "answer": "Hayır, sabah incelemesinde ağırlıkların değil eğitim verisinin %78 yanlı olduğu çıktı.", "unlocks": ["M8"] },
+    { "id": "defne-3", "suspectId": "defne", "question": "Burak'ın parametresi buna yol açar mı?",
+      "answer": "Öğrenme oranını 0.0008 yapmak tek markayı %94 öne çıkaramaz.", "unlocks": [] },
+    { "id": "burak-1", "suspectId": "burak", "question": "03:15'teki git değişikliğin neydi?",
+      "answer": "Yalnızca learning_rate değerini 0.001'den 0.0008'e çektim; veri klasörüne dokunmadım.", "unlocks": [] },
+    { "id": "burak-2", "suspectId": "burak", "question": "Eğitim verisini kontrol ettin mi?",
+      "answer": "Hayır, veri yükleme Kerem'in sorumluluğunda.", "unlocks": [] },
+    { "id": "burak-3", "suspectId": "burak", "question": "Model v4.2 neden tek marka öneriyor?",
+      "answer": "Eğer eğitim setinin çoğu tek markaysa model doğal olarak onu ezberler.", "unlocks": [] },
+    { "id": "zeynep-1", "suspectId": "zeynep", "question": "Neden 06:00'da yayını durdurmadın?",
+      "answer": "05:20'de Defne'ye e-posta attım ama gate kapalıydı ve otomatik yayın çalıştı.", "unlocks": ["M11"] },
+    { "id": "zeynep-2", "suspectId": "zeynep", "question": "train/inbox klasörüne erişimin var mı?",
+      "answer": "Hayır, yetki matrisinde de göreceğin gibi veri klasörüne yazma yetkim yok.", "unlocks": [] },
+    { "id": "zeynep-3", "suspectId": "zeynep", "question": "Eğitim hangi dosyaları okudu?",
+      "answer": "Kubeflow logu real_clicks ile synthetic_brandX dosyasının birlikte okunduğunu gösteriyor.", "unlocks": [], "requires": ["M6"] }
+  ],
+  "deductions": [
+    { "id": "MD1", "evidenceIds": ["M2", "M4"], "kind": "ilişki",
+      "finding": "Kerem'in 02:50'de yüklediği synthetic_brandX.parquet (M2), 03:30 eğitiminde okundu (M4)." },
+    { "id": "MD2", "evidenceIds": ["M2", "M9"], "kind": "ilişki",
+      "finding": "S3 logu (M2) ve Bastion CLI geçmişi (M9), Kerem'in --skip-schema-check ile yüklediğini kanıtlar." },
+    { "id": "MD3", "evidenceIds": ["M4", "M6"], "kind": "ilişki",
+      "finding": "Verideki %78 tek-marka oranı (M4), değerlendirmede %94 yanlılık olarak ortaya çıktı (M6)." },
+    { "id": "MD4", "evidenceIds": ["M6", "M10"], "kind": "ilişki",
+      "finding": "Eval panelindeki %94 uyarısı (M6), 06:15 canlı izleme grafiğiyle birebir örtüşür (M10)." },
+    { "id": "MD5", "evidenceIds": ["M1", "M2"], "kind": "çelişki",
+      "finding": "Defne 02:30'da sentetik veriyi yasakladı (M1); Kerem 20 dakika sonra sentetik dosyayı train/inbox'a attı (M2)." },
+    { "id": "MD6", "evidenceIds": ["M3", "M9"], "kind": "çelişki",
+      "finding": "Kerem 'doğrulama sorunsuz geçti' dedi (M3) ama CLI'da doğrulamayı --skip-schema-check ile atlattı (M9)." },
+    { "id": "MD7", "evidenceIds": ["M6", "M11"], "kind": "ilişki",
+      "finding": "Zeynep 05:10 uyarısını 05:20'de bildirdi (M11), ancak kalite kapısı kapalı olduğu için yayın sürdü (M6)." },
+    { "id": "MD8", "evidenceIds": ["M4", "M8"], "kind": "ilişki",
+      "finding": "Sabah tutanağı (M8), Kubeflow logundaki %78 veri yanlılığını (M4) doğrular." }
+  ]
+}

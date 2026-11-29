@@ -1,21 +1,31 @@
 /* İsteğe bağlı yapay zekâ katmanı.
    Kural (şartname): model yeni "kanıt" UYDURMAMALIDIR. Bu yüzden:
    1) AI yalnız şüphelinin kayıtlı cevabını üslûbuna göre yeniden söyler;
-   2) çıktıda, kayıtlı cevapta ve vakada bulunmayan bir saat/sayı varsa çıktı REDDEDİLİR;
+   2) çıktıda, kayıtlı cevapta ve vakada bulunmayan bir saat/sayı ya da dosya adı varsa çıktı REDDEDİLİR;
    3) delil açma (unlocks) yalnız vaka dosyasından gelir, AI'dan asla gelmez;
    4) anahtar yalnız kullanıcının tarayıcısında durur, depoya yazılmaz. */
 
 const SAAT_SAYI = /\d+[:.,]?\d*/g;
+const DOSYA_ADI = /\b[a-zA-Z0-9_-]+\.(?:yaml|yml|json|csv|py|js|ts|sql|log|env|conf|sh|timer)\b/gi;
 
 export function sayilariCikar(metin) {
   return new Set((String(metin).match(SAAT_SAYI) || []).map((s) => s.replace(/[.,:]$/, "")));
 }
 
-/* Çıktıdaki her sayı/saat, izinli kaynak metinlerde geçiyor mu? */
+export function dosyalariCikar(metin) {
+  return new Set((String(metin).match(DOSYA_ADI) || []).map((s) => s.toLowerCase()));
+}
+
+/* Çıktıdaki her sayı/saat ve dosya adı, izinli kaynak metinlerde geçiyor mu? */
 export function uydurmaVarMi(cikti, izinliMetinler) {
-  const izinli = new Set();
-  for (const m of izinliMetinler) for (const s of sayilariCikar(m)) izinli.add(s);
-  for (const s of sayilariCikar(cikti)) if (!izinli.has(s)) return s;
+  const izinliSayi = new Set();
+  const izinliDosya = new Set();
+  for (const m of izinliMetinler) {
+    for (const s of sayilariCikar(m)) izinliSayi.add(s);
+    for (const f of dosyalariCikar(m)) izinliDosya.add(f);
+  }
+  for (const s of sayilariCikar(cikti)) if (!izinliSayi.has(s)) return s;
+  for (const f of dosyalariCikar(cikti)) if (!izinliDosya.has(f)) return f;
   return null;
 }
 
@@ -32,6 +42,9 @@ export function istem(suspect, soru, kayitliCevap) {
 
 export async function yenidenSoyle({ suspect, soru, kayitliCevap, vaka, ayar }) {
   if (!ayar.ai || !ayar.key) return { metin: kayitliCevap, kaynak: "kayıt" };
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    return { metin: kayitliCevap, kaynak: "kayıt", neden: "Tarayıcı çevrimdışı; kayıtlı ifade gösterildi." };
+  }
   const ctl = new AbortController();
   const zamanAsimi = setTimeout(() => ctl.abort(), Math.max(1, Number(ayar.timeout) || 8) * 1000);
   try {

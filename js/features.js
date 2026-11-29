@@ -1,0 +1,81 @@
+/* Özellik bayrakları, zorluk düzeyleri ve URL parametreleriyle demo anahtarları.
+   Kriz görevleri ana akışı bozmadan bu bayraklarla yönetilir. */
+
+export const DEFAULT_FLAGS = {
+  aiEnabled: false,       // Varsayılan: AI kapalı, oyun onsuz tam çalışır
+  hints: true,            // 3 kademeli ipucu sistemi
+  timer: false,           // İsteğe bağlı vaka zamanlayıcısı
+  timerSeconds: 900,      // Varsayılan 15 dk; demo testi için ayarlanabilir
+  stats: true,            // Analizsiz yerel istatistikler
+  notes: true,            // Dedektif not defteri
+  confrontation: true,    // Çelişki sonrası yüzleştirme notu
+  reducedMotion: false,   // Hareketi azalt
+  highContrast: false,    // Yüksek kontrast
+};
+
+export const DIFFICULTIES = {
+  caylak: {
+    id: "caylak",
+    labelKey: "diff.caylak",
+    maxHints: 5,
+    hintPenalty: 0,
+    decoyPenalty: 3,
+    showQuestionHint: true,
+  },
+  dedektif: {
+    id: "dedektif",
+    labelKey: "diff.dedektif",
+    maxHints: 3,
+    hintPenalty: 3,
+    decoyPenalty: 5,
+    showQuestionHint: false,
+  },
+  basmufettis: {
+    id: "basmufettis",
+    labelKey: "diff.basmufettis",
+    maxHints: 1,
+    hintPenalty: 8,
+    decoyPenalty: 8,
+    showQuestionHint: false,
+  },
+};
+
+export function parseUrlOverrides(search = "") {
+  const out = { flags: {}, settings: {} };
+  if (!search) return out;
+  const p = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  if (p.has("case")) out.caseId = p.get("case");
+  if (p.has("lang")) out.lang = p.get("lang");
+  if (p.has("diff") && DIFFICULTIES[p.get("diff")]) out.difficulty = p.get("diff");
+  if (p.has("ai")) {
+    const v = p.get("ai").toLowerCase();
+    out.settings.ai = v === "1" || v === "true" || v === "on";
+    out.flags.aiEnabled = out.settings.ai;
+  }
+  if (p.has("delay")) {
+    const d = Number(p.get("delay"));
+    if (!Number.isNaN(d) && d >= 0) out.settings.delay = Math.min(10, d);
+  }
+  if (p.has("timer")) {
+    const t = Number(p.get("timer"));
+    if (!Number.isNaN(t) && t > 0) {
+      out.flags.timer = true;
+      out.flags.timerSeconds = Math.max(10, Math.min(7200, Math.round(t)));
+    } else if (p.get("timer") === "off" || p.get("timer") === "0") {
+      out.flags.timer = false;
+    }
+  }
+  if (p.has("flags")) {
+    for (const part of p.get("flags").split(",")) {
+      const [k, val] = part.split("=");
+      if (k && k in DEFAULT_FLAGS) {
+        out.flags[k] = val === undefined ? true : val === "1" || val === "true" || val === "on";
+      }
+    }
+  }
+  return out;
+}
+
+export function mergeFlags(savedFlags = {}, urlOverrides = {}) {
+  return { ...DEFAULT_FLAGS, ...(savedFlags || {}), ...(urlOverrides || {}) };
+}

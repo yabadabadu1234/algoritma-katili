@@ -1,0 +1,9 @@
+{
+  "name": "Algoritmayı Kim Öldürdü? Dedektif Masası",
+  "short_name": "Dedektif Masası",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f1419",
+  "theme_color": "#f0b429",
+  "lang": "tr"
+}
