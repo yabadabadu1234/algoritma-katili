@@ -742,7 +742,6 @@ function olaylariBagla() {
 async function basla() {
   applyPreferences();
   olaylariBagla();
-  if ("serviceWorker" in navigator) { navigator.serviceWorker.register("./sw.js").catch(() => {}); }
   U.vakaListesi = await vakalariYukle();
   if (!U.vakaListesi.length) {
     $("#ana").innerHTML = `<div class="panel" style="grid-column:1/-1"><h2>Vaka yüklenemedi</h2><p class="ipucu">Vaka dosyası okunamadı. Sayfayı yenile veya bir JSON vaka dosyası yükle.</p><div class="satir"><button class="dugme" onclick="location.reload()">Yeniden dene</button><a class="dugme ikincil" href="editor.html">Vaka Editörünü Aç</a></div></div>`;

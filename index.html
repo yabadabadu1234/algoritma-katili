@@ -7,7 +7,8 @@
 <meta name="description" content="Log, e-posta ve ifadeleri incele; delilleri bağla, çelişkiyi yakala, kanıtla çöz.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🔎%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
+<script>document.write('<link rel="stylesheet" href="css/style.css?v='+Date.now()+'">')</script>
 </head>
 <body>
 <a class="skip" href="#ana">İçeriğe geç</a>
@@ -58,6 +59,36 @@
 <div id="tost" role="status" aria-live="polite"></div>
 <div id="sr-duyuru" class="sr-only" aria-live="polite"></div>
 <noscript><p style="padding:2rem">Bu oyun JavaScript ister. Lütfen tarayıcınızda etkinleştirin.</p></noscript>
-<script type="module" src="js/main.js"></script>
+<script>
+/* Her acilista onbellegi sil, depodan taze cek (CLAUDE.md 423). */
+(async () => {
+  const MAIN = "js/main.js";
+  try {
+    if ("serviceWorker" in navigator) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+    if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
+  } catch (e) { /* sessiz: asil is asagida */ }
+  const taze = (u) => fetch(u, { cache: "reload" });
+  try { // sayfanin kendisi eskiyse bir kez yeniden yukle
+    const yol = location.pathname + location.search;
+    const [eski, yeni] = await Promise.all([fetch(yol, { cache: "force-cache" }).then((r) => r.text()), taze(yol).then((r) => r.text())]);
+    if (eski !== yeni && !sessionStorage.getItem("taze-yenilendi")) { sessionStorage.setItem("taze-yenilendi", "1"); location.reload(); return; }
+    sessionStorage.removeItem("taze-yenilendi");
+  } catch (e) { /* ag yoksa devam */ }
+  const gorulen = new Set();
+  const gez = async (url) => { // modul grafigini kesfet, hepsini taze cek
+    if (gorulen.has(url)) return; gorulen.add(url);
+    const metin = await (await taze(url)).text();
+    const re = /(?:import|export)\s[^'"]*?from\s*['"](\.[^'"]+)['"]|import\s*['"](\.[^'"]+)['"]|import\(\s*['"](\.[^'"]+)['"]\s*\)/g; let m;
+    const alt = []; while ((m = re.exec(metin))) alt.push(new URL(m[1] || m[2] || m[3], url).href);
+    await Promise.all(alt.map(gez));
+  };
+  try {
+    await gez(new URL(MAIN, location.href).href);
+    const liste = await (await taze("data/cases.json")).json();
+    await Promise.all((liste.cases || []).map((f) => taze("data/" + f)));
+  } catch (e) { /* hata olursa yine de modulu dene */ }
+  await import(new URL(MAIN, location.href).href);
+})();
+</script>
 </body>
 </html>

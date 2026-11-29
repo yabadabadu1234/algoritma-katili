@@ -4,7 +4,7 @@ GDG on Campus TOBB ETÜ — *Build with AI: Product & Crisis Hackathon*, **Senar
 
 Bir şirketin öneri algoritması lansman sabahı çöker. Ofiste dört kişi var. Oyuncu bir dedektif olarak logları, e-postaları ve ifadeleri inceler; delilleri bağlar, çelişkiyi yakalar ve **kanıta dayalı** bir sonuç sunar. Rastgele doğru tahmin tam puan kazandırmaz.
 
-**Canlı demo:** _(GitHub Pages bağlantısı buraya yazılacak)_
+**Canlı demo:** https://yabadabadu1234.github.io/algoritma-katili/
 
 ## Nasıl çalıştırılır?
 Sunucu gerekmez; statik sitedir. Yerelde:
@@ -77,3 +77,6 @@ _(Her zorunlu kriz geldikçe burada: kriz nedir → nasıl çözüldü → ne ko
 
 ## Lisans ve beyan
 Vaka, kişiler ve şirket tamamen kurgusaldır. Kod, yarışma başlangıcından sonra sıfırdan yazılmıştır.
+
+## Önbellek kuralı
+Site her açılışta ve her yenilenişte kendi önbelleğini (service worker ve Cache Storage dahil) tamamen siler; sayfa, betikler, stil ve vaka verisini depodan taze çeker. Bu yüzden her güncelleme anında görünür. Çevrimdışı çalışma bilinçli olarak yoktur.
