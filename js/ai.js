@@ -66,17 +66,26 @@ export async function yenidenSoyle({ suspect, soru, kayitliCevap, vaka, ayar }) 
     return { metin: kayitliCevap, kaynak: "kayıt", neden: "Tarayıcı çevrimdışı; kayıtlı ifade gösterildi." };
   }
   const rolTalimati = await rolTalimatiYukle(vaka?.id, suspect?.id);
-  const ctl = new AbortController();
-  const zamanAsimi = setTimeout(() => ctl.abort(), Math.max(1, Number(ayar.timeout) || 8) * 1000);
+  const sure = Math.max(1, Number(ayar.timeout) || 8) * 1000;
+  const modeller = [...new Set([ayar.model, "gemini-flash-latest", "gemini-flash-lite-latest"].filter(Boolean))];
+  const govde = JSON.stringify({ contents: [{ role: "user", parts: [{ text: istem(suspect, soru, kayitliCevap, rolTalimati) }] }], generationConfig: { temperature: 0.7 } });
   try {
-    const model = ayar.model || "gemini-2.5-flash";
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-    const r = await fetch(url, {
-      method: "POST", signal: ctl.signal,
-      headers: { "Content-Type": "application/json", "x-goog-api-key": ayar.key },
-      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: istem(suspect, soru, kayitliCevap, rolTalimati) }] }], generationConfig: { temperature: 0.7 } }),
-    });
-    if (!r.ok) return { metin: kayitliCevap, kaynak: "kayıt", neden: `Yapay zekâ hizmeti ${r.status} döndürdü; kayıtlı ifade gösterildi.` };
+    let r = null; let sonDurum = 0;
+    for (const model of modeller) { // yoğunluk (503/429), yok (404) ya da sunucu hatasında sıradaki modele geç
+      const ctl = new AbortController(); const zamanAsimi = setTimeout(() => ctl.abort(), sure);
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+        r = await fetch(url, { method: "POST", signal: ctl.signal, headers: { "Content-Type": "application/json", "x-goog-api-key": ayar.key }, body: govde });
+      } catch (e) { r = null; sonDurum = e.name === "AbortError" ? -1 : -2; } finally { clearTimeout(zamanAsimi); }
+      if (r && r.ok) break;
+      if (r) { sonDurum = r.status; if (![404, 429, 500, 502, 503, 504].includes(r.status)) break; }
+      r = null;
+    }
+    if (!r || !r.ok) {
+      if (sonDurum === -1) return { metin: kayitliCevap, kaynak: "kayıt", neden: "Yapay zekâ süresi aşıldı; kayıtlı ifade gösterildi." };
+      if (sonDurum < 0) return { metin: kayitliCevap, kaynak: "kayıt", neden: "Yapay zekâya ulaşılamadı; kayıtlı ifade gösterildi." };
+      return { metin: kayitliCevap, kaynak: "kayıt", neden: `Yapay zekâ hizmeti ${sonDurum} döndürdü; kayıtlı ifade gösterildi.` };
+    }
     const j = await r.json();
     const metin = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("").trim();
     if (!metin) return { metin: kayitliCevap, kaynak: "kayıt", neden: "Yapay zekâ boş cevap verdi; kayıtlı ifade gösterildi." };
@@ -87,5 +96,5 @@ export async function yenidenSoyle({ suspect, soru, kayitliCevap, vaka, ayar }) 
   } catch (e) {
     const neden = e.name === "AbortError" ? "Yapay zekâ süresi aşıldı; kayıtlı ifade gösterildi." : "Yapay zekâya ulaşılamadı; kayıtlı ifade gösterildi.";
     return { metin: kayitliCevap, kaynak: "kayıt", neden };
-  } finally { clearTimeout(zamanAsimi); }
+  }
 }
