@@ -1,8 +1,8 @@
 // Çalıştırma: node tests/engine.test.mjs (veya bun tests/engine.test.mjs)
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { Game, normalizeCase, validateCase } from "../js/engine.js";
-import { uydurmaVarMi } from "../js/ai.js";
+import { istem, uydurmaVarMi } from "../js/ai.js";
 import { mergeFlags, parseUrlOverrides } from "../js/features.js";
 import { createStorage } from "../js/storage.js";
 import { emptyStats, recordRun, summarizeStats } from "../js/stats.js";
@@ -253,6 +253,20 @@ ok("tüm vakalarda müvekkil (client) verisi ve çözümü açık etmeyen ipuçl
     const hint = g.getHint(1);
     assert.equal(hint.ok, true);
     assert.ok(hint.text.includes(vc.client.name.split(" ")[0]));
+  }
+});
+
+ok("üç vakanın tüm şüphelileri için ai_talimat rol dosyaları mevcut ve istemle uyumlu", () => {
+  for (const vc of [c, c2, c3]) {
+    for (const s of vc.suspects) {
+      const url = new URL(`../ai_talimat/${vc.id}-${s.id}.md`, import.meta.url);
+      assert.ok(existsSync(url), `Eksik talimat: ${vc.id}-${s.id}.md`);
+      const txt = readFileSync(url, "utf8");
+      assert.ok(txt.includes(s.name), `İsim eksik: ${s.id}`);
+      assert.match(txt, /ASLA uydurma/);
+      const prompt = istem(s, "Test sorusu?", "Test cevabı.", txt);
+      assert.ok(prompt.includes("DEDEKTİFİN SORUSU"));
+    }
   }
 });
 

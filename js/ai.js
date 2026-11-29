@@ -1,12 +1,13 @@
 /* İsteğe bağlı yapay zekâ katmanı.
    Kural (şartname): model yeni "kanıt" UYDURMAMALIDIR. Bu yüzden:
-   1) AI yalnız şüphelinin kayıtlı cevabını üslûbuna göre yeniden söyler;
-   2) çıktıda, kayıtlı cevapta ve vakada bulunmayan bir saat/sayı ya da dosya adı varsa çıktı REDDEDİLİR;
+   1) AI, ai_talimat/<vakaId>-<suspectId>.md rol talimatına ve şüphelinin kayıtlı cevabına göre sorulana uygun üslûpta cevap verir;
+   2) çıktıda, izinli metinlerde (kayıtlı cevap, rol talimatı, vaka özeti) bulunmayan bir saat/sayı ya da dosya adı varsa çıktı REDDEDİLİR;
    3) delil açma (unlocks) yalnız vaka dosyasından gelir, AI'dan asla gelmez;
    4) anahtar yalnız kullanıcının tarayıcısında durur, depoya yazılmaz. */
 
 const SAAT_SAYI = /\d+[:.,]?\d*/g;
-const DOSYA_ADI = /\b[a-zA-Z0-9_-]+\.(?:yaml|yml|json|csv|py|js|ts|sql|log|env|conf|sh|timer)\b/gi;
+const DOSYA_ADI = /\b[a-zA-Z0-9_-]+\.(?:yaml|yml|json|csv|py|js|ts|sql|log|env|conf|sh|timer|parquet)\b/gi;
+const talimatOnbellek = new Map();
 
 export function sayilariCikar(metin) {
   return new Set((String(metin).match(SAAT_SAYI) || []).map((s) => s.replace(/[.,:]$/, "")));
@@ -29,15 +30,34 @@ export function uydurmaVarMi(cikti, izinliMetinler) {
   return null;
 }
 
-export function istem(suspect, soru, kayitliCevap) {
-  return [
-    `Bir şirkette yaşanan teknik kriz için dışarıdan çağrılan bağımsız dedektifle görüşüyorsun. Sen "${suspect.name}" (${suspect.role}) adlı çalışansın.`,
-    `Üslûbun: ${suspect.voice}. Özelliklerin: ${(suspect.traits || []).join(", ")}.`,
-    `Dedektif sana şunu sordu: "${soru}"`,
-    `Tutanaktaki gerçek cevabın şudur: "${kayitliCevap}"`,
-    `GÖREV: Aynı cevabı kendi üslûbunla, en çok 3 cümleyle yeniden söyle.`,
-    `KESİN KURALLAR: Yeni olgu, saat, sayı, kişi, dosya adı ya da delil ekleme. Tutanakta olmayan hiçbir şeyi söyleme. Hiçbir şeyi inkâr etme ya da değiştirme. Yalnız Türkçe cevap ver, açıklama yazma.`,
-  ].join("\n");
+export async function rolTalimatiYukle(vakaId, suspectId) {
+  if (!vakaId || !suspectId || typeof fetch !== "function") return null;
+  const key = `${vakaId}-${suspectId}`;
+  if (talimatOnbellek.has(key)) return talimatOnbellek.get(key);
+  try {
+    const r = await fetch(`ai_talimat/${encodeURIComponent(key)}.md`);
+    if (!r.ok) { talimatOnbellek.set(key, null); return null; }
+    const txt = (await r.text()).trim();
+    talimatOnbellek.set(key, txt || null);
+    return txt || null;
+  } catch {
+    return null;
+  }
+}
+
+export function istem(suspect, soru, kayitliCevap, rolTalimati = null) {
+  const temel = rolTalimati
+    ? [rolTalimati, "", "---", `DEDEKTİFİN SORUSU: "${soru}"`, `TUTANAKTAKİ DAYANAK CEVAP: "${kayitliCevap}"`,
+       "GÖREV: Rol talimatındaki kimliğinle, sorulana doğrudan ve kendi üslûbunla (en çok 3-4 cümle) Türkçe cevap ver; sabit metni kelimesi kelimesine kopyalama ama dayanak cevaptaki gerçeği de koru."]
+    : [
+        `Bir şirkette yaşanan teknik kriz için dışarıdan çağrılan bağımsız dedektifle görüşüyorsun. Sen "${suspect.name}" (${suspect.role}) adlı çalışansın.`,
+        `Üslûbun: ${suspect.voice}. Özelliklerin: ${(suspect.traits || []).join(", ")}.`,
+        `Dedektif sana şunu sordu: "${soru}"`,
+        `Tutanaktaki gerçek cevabın şudur: "${kayitliCevap}"`,
+        `GÖREV: Aynı cevabı kendi üslûbunla, sorulana uygun biçimde en çok 3 cümleyle söyle.`,
+        `KESİN KURALLAR: Yeni olgu, saat, sayı, kişi, dosya adı ya da delil ekleme. Tutanakta olmayan hiçbir şeyi söyleme. Hiçbir şeyi inkâr etme ya da değiştirme. Yalnız Türkçe cevap ver, açıklama yazma.`,
+      ];
+  return temel.join("\n");
 }
 
 export async function yenidenSoyle({ suspect, soru, kayitliCevap, vaka, ayar }) {
@@ -45,6 +65,7 @@ export async function yenidenSoyle({ suspect, soru, kayitliCevap, vaka, ayar }) 
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     return { metin: kayitliCevap, kaynak: "kayıt", neden: "Tarayıcı çevrimdışı; kayıtlı ifade gösterildi." };
   }
+  const rolTalimati = await rolTalimatiYukle(vaka?.id, suspect?.id);
   const ctl = new AbortController();
   const zamanAsimi = setTimeout(() => ctl.abort(), Math.max(1, Number(ayar.timeout) || 8) * 1000);
   try {
@@ -53,13 +74,13 @@ export async function yenidenSoyle({ suspect, soru, kayitliCevap, vaka, ayar }) 
     const r = await fetch(url, {
       method: "POST", signal: ctl.signal,
       headers: { "Content-Type": "application/json", "x-goog-api-key": ayar.key },
-      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: istem(suspect, soru, kayitliCevap) }] }], generationConfig: { temperature: 0.7 } }),
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: istem(suspect, soru, kayitliCevap, rolTalimati) }] }], generationConfig: { temperature: 0.7 } }),
     });
     if (!r.ok) return { metin: kayitliCevap, kaynak: "kayıt", neden: `Yapay zekâ hizmeti ${r.status} döndürdü; kayıtlı ifade gösterildi.` };
     const j = await r.json();
     const metin = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("").trim();
     if (!metin) return { metin: kayitliCevap, kaynak: "kayıt", neden: "Yapay zekâ boş cevap verdi; kayıtlı ifade gösterildi." };
-    const izinli = [kayitliCevap, soru, suspect.name, JSON.stringify(vaka.brief)];
+    const izinli = [kayitliCevap, soru, suspect.name, JSON.stringify(vaka.brief), rolTalimati || ""];
     const sahte = uydurmaVarMi(metin, izinli);
     if (sahte) return { metin: kayitliCevap, kaynak: "kayıt", neden: `Yapay zekâ vakada olmayan bir değer ("${sahte}") ekledi; güvenlik için kayıtlı ifade gösterildi.` };
     return { metin, kaynak: "yapay zekâ" };
