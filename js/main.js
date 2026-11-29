@@ -14,7 +14,7 @@ const depo = createStorage();
 const urlOv = parseUrlOverrides(typeof location !== "undefined" ? location.search : "");
 
 const VARSAYILAN_AYAR = {
-  ai: false, key: "", model: "gemini-2.5-flash", timeout: 8, delay: 0.6,
+  ai: false, key: "", model: "gemini-flash-latest", timeout: 8, delay: 0.6,
   theme: "auto", font: "normal",
 };
 let ayar = { ...VARSAYILAN_AYAR, ...depo.read("ak.ayar", {}), ...(urlOv.settings || {}) };
