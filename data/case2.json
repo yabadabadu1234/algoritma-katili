@@ -56,6 +56,13 @@
     "supportingEvidence": ["F5", "F9", "F11"],
     "decoyEvidence": ["F7", "F12"],
     "explanation": "Tarık, 23:40'ta harici denetim için geçici bir okuma anahtarı (audit_ro) üretti ancak IP kısıtını 0.0.0.0/0, süresini ise 'never' olarak bıraktı (F2). Ardından bu anahtarı herkesin görebildiği paylaşımlı bir wiki panosuna yapıştırdı (F6) ve 01:00'de iptal etmeyi unuttu (F8, F9). Gece 02:15'te dış bir IP bu geçerli anahtarla bağlanıp 40.000 satırı çekti (F4).",
+    "retraction": {
+      "suspectId": "tarik",
+      "retractedDialogueId": "tarik-3",
+      "affectedEvidenceIds": ["F3"],
+      "triggerAfterAsked": 3,
+      "announcement": "Tarık Yılmaz önceki ifadesini geri çekti: 'Anahtarı 01:00'de iptal ettiğimi söylemiştim ama kayıtlarıma tekrar baktım, iptal etmeden çıkmışım!'"
+    },
     "timeline": [
       { "t": "23:10", "text": "Aylin, 01:00'de kapanacak geçici denetim erişimi talep etti.", "evidence": ["F1"] },
       { "t": "23:40", "text": "Tarık kısıtsız (0.0.0.0/0) ve süresiz audit_ro anahtarını üretti.", "evidence": ["F2"] },
@@ -194,6 +201,8 @@
       "answer": "İptal ettim diye hatırlıyorum... Ama sabahki konsola hiç bakmadım, buyurun kendiniz bakın.", "unlocks": ["F8"] },
     { "id": "tarik-4", "suspectId": "tarik", "question": "Konsolda hâlâ aktif görünüyor; 01:00'den sonra sisteme girdin mi?",
       "answer": "Hayır, 01:02'de kapattım ve uyudum. SSO kayıtlarında da görünür zaten, ben iptal ettiğimi sanıyordum.", "unlocks": ["F9"], "requires": ["F8"] },
+    { "id": "tarik-5", "suspectId": "tarik", "question": "Gece vardiya mesajını neden geri çektin?", "requiresRetraction": true,
+      "answer": "00:55'te 'işi hallettim' yazmıştım ama aslında sadece anahtarı panoya bırakıp çıkmışım; iptal etmeyi unuttuğumu kabul ediyorum.", "unlocks": [] },
     { "id": "elif-1", "suspectId": "elif", "question": "02:00'deki yedekleme işi dışarıya veri gönderir mi?",
       "answer": "Kesinlikle hayır. Yedekler yalnızca şifreli dahili kasaya gider, dış ağ çıkışı tamamen kapalıdır.", "unlocks": [] },
     { "id": "elif-2", "suspectId": "elif", "question": "DLP alarmını görünce ne yaptın?",

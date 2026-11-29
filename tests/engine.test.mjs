@@ -365,4 +365,32 @@ ok("Kriz 2: süresi dolan delil silinmez arşivlenir, kanıt kasası korur, arş
   assert.equal(g.evidenceStatus("E5", false, true), "doğrulandı");
 });
 
+ok("Kriz 3: tanık geri çekilince yeni diyalog dalı açılır, eski ifadeye bağlı çıkarım uyarılır", () => {
+  const g = new Game(c);
+  // Başta selin-5 kilitli (geri çekilme yok):
+  assert.equal(g.canAsk("selin-5", true), false);
+  g.link("E1", "E3", true, true, true); // D7 (E1 içeren çıkarım)
+
+  // 3 soru sorulunca veya triggerRetraction ile otomatik tetiklenir:
+  const ret = g.triggerRetraction(true);
+  assert.ok(ret && ret.suspectId === "selin");
+  assert.equal(g.canAsk("selin-5", true), true);
+  assert.equal(g.evidenceAffectedByRetraction("E1", true), true);
+  assert.equal(g.deductionAffectedByRetraction(g.deductions()[0], true), true);
+
+  // Raporda etkilenmiş çıkarımlar uyarısı görünür ama vaka çözülebilir kalır:
+  ["mert-2", "kaan-3", "mert-3", "selin-2"].forEach((i) => g.ask(i));
+  g.link("E3", "E5", true, true, true);
+  g.link("E5", "E6", true, true, true);
+  g.link("E2", "E11", true, true, true);
+  const r = g.submit({
+    suspectId: "kaan", causeId: "hatali-surum",
+    evidenceIds: ["E2", "E3", "E5", "E6"], confidence: "yüksek",
+    kriz1Active: true, kriz2Active: true, kriz3Active: true, wk4Active: true,
+  });
+  assert.equal(r.karar, "Dosya Kanıtla Kapandı (Hüküm Sabit)");
+  assert.ok(r.retractionAffectedDeductions.includes("D7"));
+  assert.ok(r.mesajlar.some((m) => m.includes("Tanık geri çekilmesi uyarısı")));
+});
+
 console.log(`\n${n} sınama geçti.`);

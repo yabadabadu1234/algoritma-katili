@@ -56,6 +56,13 @@
     "supportingEvidence": ["M5", "M8", "M10"],
     "decoyEvidence": ["M7", "M12"],
     "explanation": "Kerem, 02:50'de sentetik test verisini (synthetic_brandX.parquet) yanlışlıkla canlı eğitim klasörüne (train/inbox) yükledi ve --skip-schema-check bayrağıyla doğrulamayı atlattı (M2, M9). 03:30'da eğitim hattı 850 bin sentetik satırı içeri aldı (M4). 05:10 değerlendirmesi %94 tek-marka uyarısı verse de otomatik kapı (gate) kapalı olduğu için (M6) model 06:00'da yayına çıktı (M5).",
+    "retraction": {
+      "suspectId": "kerem",
+      "retractedDialogueId": "kerem-1",
+      "affectedEvidenceIds": ["M3"],
+      "triggerAfterAsked": 3,
+      "announcement": "Kerem Şahin önceki ifadesini geri çekti: 'Test kovasına attım demiştim ama tekrar kontrol edince hedef klasörün train/inbox olduğunu gördüm!'"
+    },
     "timeline": [
       { "t": "02:30", "text": "Defne, train/inbox için sentetik veri yasağını hatırlattı.", "evidence": ["M1"] },
       { "t": "02:50", "text": "Kerem sentetik veriyi --skip-schema-check ile train/inbox'a attı.", "evidence": ["M2", "M9"] },
@@ -191,6 +198,8 @@
       "answer": "Saat geç olmuştu, test verisi diye --skip-schema-check kullandım ama CLI geçmişimde her şey ortada, yanlış yere atmadım.", "unlocks": ["M9"] },
     { "id": "kerem-3", "suspectId": "kerem", "question": "Sohbette 'sorunsuz geçti' derken neyi kastettin?",
       "answer": "Yükleme hatasız bitti demek istedim; tek tek satırları kontrol etmedim.", "unlocks": [] },
+    { "id": "kerem-4", "suspectId": "kerem", "question": "Eski ifadeni neden geri çektin?", "requiresRetraction": true,
+      "answer": "Test kovasına attım demiştim ama komut geçmişine bakınca --dest train/inbox yazdığımı gördüm; aceleden yanlış klasöre yüklemişim.", "unlocks": [] },
     { "id": "defne-1", "suspectId": "defne", "question": "05:10 değerlendirme raporunda ne görünüyordu?",
       "answer": "Top-5 önerilerin %94'ü tek markaydı. Ama birisi otomatik kalite kapısını kapattığı için model durmadı; paneli açıp göstereyim.", "unlocks": ["M6"] },
     { "id": "defne-2", "suspectId": "defne", "question": "Sorun model kodunda mıydı?",

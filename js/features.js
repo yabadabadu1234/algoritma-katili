@@ -15,6 +15,7 @@ export const DEFAULT_FLAGS = {
   kriz2Expiry: true,      // Kriz 2: Delil geçerlilik süresi ve kanıt kasası
   kriz2TtlSeconds: 120,   // Demo için ayarlanabilir geçerlilik süresi (varsayılan 2 dk)
   kriz2VaultCapacity: 3,  // Kanıt kasası kapasitesi
+  kriz3Retraction: true,  // Kriz 3: Tanık geri çekilme ve yeni diyalog dalı
   wk4SameSource: true,    // W-K4: Aynı kaynaktan iki delil uyarısı ve bağımsız doğrulama sayısı
   wk8MidGameReload: true, // W-K8: Oyun ortasında ilerlemeyi koruyarak yeni JSON yükleme
 };
@@ -66,6 +67,14 @@ export function parseUrlOverrides(search = "") {
   if (p.has("kriz2_cap")) {
     const c = Number(p.get("kriz2_cap"));
     if (!Number.isNaN(c) && c >= 1) out.flags.kriz2VaultCapacity = Math.min(10, Math.round(c));
+  }
+  if (p.has("kriz3")) {
+    const v = p.get("kriz3").toLowerCase();
+    out.flags.kriz3Retraction = v === "1" || v === "true" || v === "on";
+  }
+  if (p.has("kriz3_now")) {
+    const v = p.get("kriz3_now").toLowerCase();
+    if (v === "1" || v === "true" || v === "on") out.kriz3Now = true;
   }
   if (p.has("wk4")) {
     const v = p.get("wk4").toLowerCase();

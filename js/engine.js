@@ -158,6 +158,7 @@ export class Game {
       archived: s && Array.isArray(s.archived) ? [...s.archived] : [],
       discoveredAt: s && s.discoveredAt ? { ...s.discoveredAt } : {},
       activeSec: s && Number.isFinite(s.activeSec) ? s.activeSec : 0,
+      retracted: s ? Boolean(s.retracted) : false,
       suspectMarks: s && s.suspectMarks ? { ...s.suspectMarks } : {},
       hintsUsed: s && Number.isFinite(s.hintsUsed) ? s.hintsUsed : 0,
       difficulty: s && DIFFICULTIES[s.difficulty] ? s.difficulty : "dedektif",
@@ -269,16 +270,45 @@ export class Game {
     return valid.filter((d) => !this.deductionSameSource(d, true)).length;
   }
 
-  canAsk(dialogueId) {
+  canAsk(dialogueId, kriz3Active = false) {
     const d = this.c.dialogues.find((x) => x.id === dialogueId);
     if (!d) return false;
+    if (d.requiresRetraction && (!kriz3Active || !this.state.retracted)) return false;
     return (d.requires || []).every((evId) => this.state.discovered.includes(evId));
   }
 
-  ask(dialogueId, shownText) {
+  triggerRetraction(kriz3Active = false) {
+    const ret = this.c.truth?.retraction;
+    if (!kriz3Active || !ret) return null;
+    if (this.state.retracted) return ret;
+    this.state.retracted = true;
+    return ret;
+  }
+
+  checkRetractionTrigger(kriz3Active = false) {
+    const ret = this.c.truth?.retraction;
+    if (!kriz3Active || !ret || this.state.retracted) return null;
+    if (this.state.asked.length >= (ret.triggerAfterAsked || 3)) {
+      return this.triggerRetraction(true);
+    }
+    return null;
+  }
+
+  evidenceAffectedByRetraction(evId, kriz3Active = false) {
+    if (!kriz3Active || !this.state.retracted) return false;
+    return (this.c.truth?.retraction?.affectedEvidenceIds || []).includes(evId);
+  }
+
+  deductionAffectedByRetraction(ded, kriz3Active = false) {
+    if (!kriz3Active || !this.state.retracted || !ded) return false;
+    const aff = new Set(this.c.truth?.retraction?.affectedEvidenceIds || []);
+    return (ded.evidenceIds || []).some((id) => aff.has(id));
+  }
+
+  ask(dialogueId, shownText, kriz3Active = false) {
     const d = this.c.dialogues.find((x) => x.id === dialogueId);
     if (!d) throw new Error("Bilinmeyen soru: " + dialogueId);
-    if (!this.canAsk(dialogueId)) throw new Error("Önkoşul deliller henüz açılmadı: " + dialogueId);
+    if (!this.canAsk(dialogueId, kriz3Active)) throw new Error("Önkoşul deliller henüz açılmadı: " + dialogueId);
     const yeni = [];
     if (!this.hasAsked(dialogueId)) this.state.asked.push(dialogueId);
     this.state.shown[dialogueId] = shownText || d.answer;
@@ -293,7 +323,7 @@ export class Game {
   }
 
   /* İki delili bağlamayı dener. Sonuç: bulundu / yinelendi / dayanak yok. */
-  link(a, b, kriz1Active = false, wk4Active = false) {
+  link(a, b, kriz1Active = false, wk4Active = false, kriz3Active = false) {
     if (!a || !b) return { status: "eksik", message: "Önce iki delil seçmelisin." };
     if (a === b) return { status: "ayni", message: "Bir delili kendisiyle bağlayamazsın; iki ayrı delil seç." };
     if (!this.state.discovered.includes(a) || !this.state.discovered.includes(b))
@@ -309,14 +339,17 @@ export class Game {
     this.state.attempts.push({ a, b, ok: true });
     const hasInvalid = this.deductionHasInvalid(d, kriz1Active);
     const sameSrc = this.deductionSameSource(d, wk4Active);
+    const retAff = this.deductionAffectedByRetraction(d, kriz3Active);
     const warnings = [];
     if (hasInvalid) warnings.push("⚠️ Uyarı: Bu bağlantı geçersiz bir delile dayanıyor.");
     if (sameSrc) warnings.push(`⚠️ Aynı kaynak uyarısı (${sameSrc}): İki delil aynı kaynaktan geldiği için birbirini bağımsız doğrulamıyor.`);
+    if (retAff) warnings.push("⚠️ Tanık geri çekilmesi: Bu bağlantı geri çekilen eski ifadeyle ilgili olduğu için şüpheli.");
     return {
       status: "bulundu",
       deduction: d,
       invalidWarning: hasInvalid,
       sameSourceWarning: Boolean(sameSrc),
+      retractionWarning: retAff,
       message: warnings.length ? `${warnings.join(" ")} (${d.finding})` : d.finding,
     };
   }
@@ -453,7 +486,7 @@ export class Game {
   }
 
   /* Nihaî rapor: tahmin, kanıt ve güven düzeyi; gerekçeli geri bildirim. */
-  submit({ suspectId, causeId, evidenceIds, confidence, kriz1Active = false, kriz2Active = false, wk4Active = false }) {
+  submit({ suspectId, causeId, evidenceIds, confidence, kriz1Active = false, kriz2Active = false, kriz3Active = false, wk4Active = false }) {
     const T = this.c.truth;
     const W = { suspect: 30, cause: 20, required: 30, support: 10, deduction: 10, ...(this.c.scoring || {}) };
     const diff = DIFFICULTIES[this.state.difficulty] || DIFFICULTIES.dedektif;
@@ -474,6 +507,7 @@ export class Game {
     const allDed = this.deductions();
     const invalidDeductions = kriz1Active ? allDed.filter((d) => this.deductionHasInvalid(d, true)) : [];
     const sameSourceDeductions = wk4Active ? allDed.filter((d) => !this.deductionHasInvalid(d, kriz1Active) && this.deductionSameSource(d, true)) : [];
+    const retractionAffectedDeductions = kriz3Active ? allDed.filter((d) => this.deductionAffectedByRetraction(d, true)) : [];
     const cikarim = allDed.length - invalidDeductions.length;
     const independentCount = this.independentVerificationCount(kriz1Active, wk4Active);
 
@@ -583,6 +617,7 @@ export class Game {
     if (invalidSelected.length) mesajlar.push(`Geçersiz delil(ler) (${invalidSelected.join(", ")}) yanlış zaman damgası nedeniyle doğru kanıt sayılmadı.`);
     if (invalidDeductions.length) mesajlar.push(`Geçersiz delile dayanan ${invalidDeductions.length} pano bağlantısı (${invalidDeductions.map((d) => d.id).join(", ")}) uyarı aldı ve hükme esas alınmadı.`);
     if (sameSourceDeductions.length) mesajlar.push(`Aynı kaynaktan gelen delil uyarısı: ${sameSourceDeductions.map((d) => d.id).join(", ")} bağlantıları aynı kaynaktan çıktığı için bağımsız doğrulama sayısında tek sayıldı (bağımsız doğrulama: ${independentCount}).`);
+    if (retractionAffectedDeductions.length) mesajlar.push(`Tanık geri çekilmesi uyarısı: ${retractionAffectedDeductions.map((d) => d.id).join(", ")} bağlantıları geri çekilen eski ifadeyle ilişkili olduğu için şüpheli olarak işaretlendi.`);
     if (cikarim < 3) mesajlar.push(`Panoda yalnızca ${cikarim} geçerli bağlantı kurdun; müvekkile olayın akışını göstermek için en az 3 bağlantı gerekir.`);
 
     const guven = confidence || "orta";
@@ -602,6 +637,7 @@ export class Game {
       puan, karar, clientReaction, fiqhVerdict, crisisExplanation,
       invalidSelected, invalidDeductions: invalidDeductions.map((d) => d.id),
       sameSourceDeductions: sameSourceDeductions.map((d) => d.id), independentCount,
+      retractionAffectedDeductions: retractionAffectedDeductions.map((d) => d.id),
       kisi, neden, kapsam, gerekliSayisi: gerekli.length, destekSayisi, tuzakSayisi, cikarim,
       breakdown, evidenceRoles, hintsUsed: this.state.hintsUsed,
       mesajlar, guvenNotu, aciklama: T.explanation, zaman: T.timeline,
@@ -701,6 +737,7 @@ export class Game {
     this.state.asked = []; this.state.shown = {}; this.state.deductions = []; this.state.attempts = [];
     this.state.weights = {};
     this.state.vault = []; this.state.archived = []; this.state.discoveredAt = {}; this.state.activeSec = 0;
+    this.state.retracted = false;
     this.state.hintsUsed = 0; this.state.elapsedSec = 0; this.state.report = null;
     this.undoStack = [];
   }

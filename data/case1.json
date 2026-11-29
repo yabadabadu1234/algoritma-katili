@@ -65,6 +65,13 @@
       }
     },
     "explanation": "Kaan, uykusuz bir gecenin ardından 07:52'de hotfix'i eski bir şablondan kopyaladı; bu yüzden schema_version 3'ten 2'ye düştü ve embedding_dim alanı silindi (E2). Değişiklik 08:05'te staging'e girdi (E3). Sabah 08:42'de kimsenin kapatmadığı sync-config zamanlayıcısı tetiklendi ve şema doğrulaması kapalı olduğu için bozuk dosyayı prod'a kopyaladı (E5). Servis 09:00'da şema 3 beklerken 2 buldu ve çöktü (E6). Mert aslında 08:41'de zamanlayıcıyı kapatmaya çalışmış ama yetkisi salt okunur olduğu için reddedilmişti (E4, E10).",
+    "retraction": {
+      "suspectId": "selin",
+      "retractedDialogueId": "selin-4",
+      "affectedEvidenceIds": ["E1", "E12"],
+      "triggerAfterAsked": 3,
+      "announcement": "Selin Aydın önceki ifadesini geri çekti: 'İlk başta Mert'ten şüphelendiğimi söylemiştim ama gelen kutuma bakınca 08:20 uyarısını görmediğimi fark ettim; o ifadeyi geri çekiyorum!'"
+    },
     "timeline": [
       { "t": "07:00", "text": "Sabah toplantısında dondurma ve açık kalan zamanlayıcı konuşuldu.", "evidence": ["E7"] },
       { "t": "07:30", "text": "Selin, 08:00 sonrası için kod dondurma e-postası gönderdi.", "evidence": ["E1"] },
@@ -217,6 +224,10 @@
       "answer": "Hayır, ürün yöneticisinin prod yetkisi olmaz. Ben sadece sunum ve panellere bakarım, yetki tablosunda da görürsünüz.", "unlocks": [] },
     { "id": "selin-4", "suspectId": "selin", "question": "Sistem çökünce aklına ilk kim geldi?",
       "answer": "Doğrusunu isterseniz Mert. Sunucular onun elinde, 08:41'de de sisteme girdiğini duydum. Ama bu sadece tahmin, kesin bir şey diyemem.", "unlocks": [] },
+    { "id": "selin-5", "suspectId": "selin", "question": "Önceki ifadeni neden geri çektin?", "requiresRetraction": true,
+      "answer": "Panikle Mert'i işaret etmiştim ama az önce gelen kutuma baktım—Mert'in 08:20'deki acil uyarısını gerçekten kaçırmışım. Ona haksızlık etmişim.", "unlocks": [] },
+    { "id": "selin-6", "suspectId": "selin", "question": "Peki dondurmadan sonra kimin değişikliği canlıya geçmiş olabilir?", "requiresRetraction": true,
+      "answer": "O sabah tek kod değişikliği yapan Kaan'dı; bana sadece ağırlıkları düzelttiğini söylemişti ama artık emin değilim.", "unlocks": [] },
     { "id": "kaan-1", "suspectId": "kaan", "question": "Hotfix'te tam olarak neyi değiştirdin?",
       "answer": "Sadece öneri ağırlıklarını düzelttim. Gece yarısından beri ayaktaydım, hızlı olsun diye dosyayı eski bir şablondan kopyaladım ama şemaya falan dokunmadım.", "unlocks": [] },
     { "id": "kaan-2", "suspectId": "kaan", "question": "Hazırladığın hotfix'i nereye gönderdin?",

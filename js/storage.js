@@ -55,6 +55,7 @@ export function createStorage(backend = typeof localStorage !== "undefined" ? lo
       archived: Array.isArray(raw.archived) ? raw.archived.filter((x) => typeof x === "string") : [],
       discoveredAt: raw.discoveredAt && typeof raw.discoveredAt === "object" ? { ...raw.discoveredAt } : {},
       activeSec: Number.isFinite(raw.activeSec) ? Math.max(0, raw.activeSec) : 0,
+      retracted: Boolean(raw.retracted),
       suspectMarks: raw.suspectMarks && typeof raw.suspectMarks === "object" ? { ...raw.suspectMarks } : {},
       hintsUsed: Number.isFinite(raw.hintsUsed) ? Math.max(0, raw.hintsUsed) : 0,
       difficulty: typeof raw.difficulty === "string" ? raw.difficulty : "dedektif",

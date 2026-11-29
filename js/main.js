@@ -128,6 +128,7 @@ function oyunuBaslat(caseData) {
   const kayit = depo.sanitizeSaveState(rawSave, caseData.id);
   U.game = new Game(caseData, kayit);
   if (urlOv.difficulty) U.game.setDifficulty(urlOv.difficulty);
+  if (urlOv.kriz3Now) U.game.triggerRetraction(flags.kriz3Retraction);
   U.seciliSuphe = caseData.suspects[0].id;
   U.slotA = U.slotB = null; U.sonMesaj = null; U.lastHint = null; U.yeni.clear(); U.acik.clear();
   $("#vaka-baslik").textContent = caseData.title;
@@ -236,15 +237,18 @@ function cizVaka() {
 function cizSorgu() {
   const g = U.game, c = g.c;
   const s = c.suspects.find((x) => x.id === U.seciliSuphe) || c.suspects[0];
-  const sorular = c.dialogues.filter((d) => d.suspectId === s.id);
+  const sorular = c.dialogues.filter((d) => d.suspectId === s.id && (!d.requiresRetraction || (flags.kriz3Retraction && g.state.retracted)));
   const konusma = g.state.asked.map((id) => c.dialogues.find((d) => d.id === id)).filter((d) => d && d.suspectId === s.id);
   const diff = DIFFICULTIES[g.state.difficulty] || DIFFICULTIES.dedektif;
+  const ret = flags.kriz3Retraction && g.state.retracted ? c.truth?.retraction : null;
 
   const sup = c.suspects.map((x) => {
     const celiskiSay = g.contradictionsForSuspect(x.id).length;
     const isaret = g.state.suspectMarks[x.id];
+    const retBadge = ret && ret.suspectId === x.id ? `<span class="durum-rozet durum-supheli" style="position:absolute;bottom:6px;right:6px">🔄 İfade Değişti</span>` : "";
     return `<button class="suphe" type="button" data-suphe="${esc(x.id)}" aria-pressed="${x.id === s.id}">
       ${celiskiSay ? `<span class="celiski-rozet" title="Bulunan çelişki">⚡ ${celiskiSay}</span>` : ""}
+      ${retBadge}
       <span class="emoji" aria-hidden="true">${esc(x.emoji || "👤")}</span>
       <b>${esc(x.name)} ${isaret ? esc(isaret) : ""}</b>
       <small>${esc(x.role)}</small></button>`;
@@ -257,6 +261,7 @@ function cizSorgu() {
     <h2 id="h-sorgu">🕵️ ${esc(t("interrogate.title"))}</h2>
     <p class="ipucu">${esc(t("interrogate.hint"))}</p>
     <div class="supheliler">${sup}</div>
+    ${ret && ret.suspectId === s.id ? `<div class="sonuc-kutu kotu">🔄 <b>Tanık Geri Çekilme:</b> ${esc(ret.announcement)}</div>` : ""}
     <div class="profil">
       <b>${esc(s.name)}</b> · ${esc(s.role)}<br>${esc(s.profile)}<br>
       ${(s.traits || []).map((tr) => `<span class="etiket">${esc(tr)}</span>`).join("")}
@@ -268,10 +273,12 @@ function cizSorgu() {
     ${celiskiler.length ? `<div class="sonuc-kutu kotu">⚡ <b>${esc(t("interrogate.contradiction"))}</b> ${celiskiler.map((x) => esc(x.finding)).join(" ")}</div>` : ""}
     <div class="ipucu">${esc(t("interrogate.questions", { asked: sorulanSay, total: sorular.length }))}</div>
     <div class="sorular">${sorular.map((d) => {
-      const kilitli = !g.canAsk(d.id);
+      const kilitli = !g.canAsk(d.id, flags.kriz3Retraction);
       const ipucuRozet = diff.showQuestionHint && (d.unlocks || []).length && !g.hasAsked(d.id) ? `<span class="etiket">🔓 ${esc(t("interrogate.mayHide"))}</span>` : "";
+      const yeniDalRozet = d.requiresRetraction ? `<span class="durum-rozet durum-supheli">🆕 Yeni Dal</span>` : "";
+      const geriCekildi = ret && ret.retractedDialogueId === d.id ? ` <span class="durum-rozet durum-gecersiz">Geri çekildi</span>` : "";
       return `<button class="soru ${g.hasAsked(d.id) ? "sorulmus" : ""} ${kilitli ? "kilitli-soru" : ""}" type="button" data-soru="${esc(d.id)}" ${U.yaziyor || kilitli ? "disabled" : ""}>
-        <span>${kilitli ? `🔒 (${esc(t("interrogate.requires", { reqs: (d.requires || []).join(", ") }))}) ` : ""}${esc(d.question)}</span>${ipucuRozet}
+        <span>${kilitli ? `🔒 (${esc(t("interrogate.requires", { reqs: (d.requires || []).join(", ") }))}) ` : ""}${esc(d.question)}${geriCekildi}</span>${yeniDalRozet}${ipucuRozet}
       </button>`;
     }).join("")}</div>
     <div class="konusma" id="konusma" aria-live="polite">${konusma.length ? konusma.map((d) => `
@@ -308,7 +315,8 @@ function cizPano() {
     <div class="cikarimlar">${ded.length ? [...ded].reverse().map((d) => {
       const inv = g.deductionHasInvalid(d, flags.kriz1Timestamp);
       const sameSrc = g.deductionSameSource(d, flags.wk4SameSource);
-      return `<div class="cikarim ${d.kind === "çelişki" ? "celiski" : ""} ${inv ? "gecersiz-bag" : ""}"><b>${d.kind === "çelişki" ? "⚡ Tenakuz (Çelişki)" : "🔗 Teyit / Bağ"} · ${esc(d.evidenceIds.join(" ↔ "))}${inv ? " · ⚠️ Geçersiz Delil" : ""}${sameSrc ? " · ⚠️ Aynı Kaynak" : ""}</b>${esc(d.finding)}${inv ? `<div class="hata" style="margin-top:4px">⚠️ Uyarı: Geçersiz delile dayanan bu bağlantı hükme esas alınamaz.</div>` : ""}${sameSrc ? `<div class="uyari" style="margin-top:4px">⚠️ Aynı kaynak (${esc(sameSrc)}): Bu iki delil aynı kaynaktan geldiği için birbirini bağımsız doğrulamıyor.</div>` : ""}</div>`;
+      const retAff = g.deductionAffectedByRetraction(d, flags.kriz3Retraction);
+      return `<div class="cikarim ${d.kind === "çelişki" ? "celiski" : ""} ${inv ? "gecersiz-bag" : ""}"><b>${d.kind === "çelişki" ? "⚡ Tenakuz (Çelişki)" : "🔗 Teyit / Bağ"} · ${esc(d.evidenceIds.join(" ↔ "))}${inv ? " · ⚠️ Geçersiz Delil" : ""}${sameSrc ? " · ⚠️ Aynı Kaynak" : ""}${retAff ? " · 🔄 Etkilenmiş / Şüpheli" : ""}</b>${esc(d.finding)}${inv ? `<div class="hata" style="margin-top:4px">⚠️ Uyarı: Geçersiz delile dayanan bu bağlantı hükme esas alınamaz.</div>` : ""}${sameSrc ? `<div class="uyari" style="margin-top:4px">⚠️ Aynı kaynak (${esc(sameSrc)}): Bu iki delil aynı kaynaktan geldiği için birbirini bağımsız doğrulamıyor.</div>` : ""}${retAff ? `<div class="uyari" style="margin-top:4px">🔄 Uyarı: Tanık ifadesini geri çektiği için bu çıkarım etkilenmiş / şüpheli durumdadır.</div>` : ""}</div>`;
     }).join("")
       : `<div class="bos">${esc(t("board.empty"))}</div>`}</div>`;
 }
@@ -356,10 +364,11 @@ function cizArsiv() {
       const durumCls = (durum === "geçersiz" || durum === "arşivlendi") ? "durum-gecersiz" : durum === "şüpheli" ? "durum-supheli" : "durum-dogrulandi";
       const durumTxt = durum === "geçersiz" ? "✗ Geçersiz" : durum === "arşivlendi" ? "📦 Arşivlendi / Geçersiz" : durum === "şüpheli" ? "? Şüpheli" : "✓ Doğrulandı";
       const peers = g.sameSourcePeers(e.id, flags.wk4SameSource);
+      const retAff = g.evidenceAffectedByRetraction(e.id, flags.kriz3Retraction);
       return `<article class="delil ${U.yeni.has(e.id) ? "yeni" : ""} ${U.slotA === e.id ? "secili-a" : ""} ${U.slotB === e.id ? "secili-b" : ""}" draggable="true" data-delil="${esc(e.id)}">
         <button class="delil-baslik" type="button" data-ac="${esc(e.id)}" aria-expanded="${acik}">
-          <span><span class="kimlik">${esc(e.id)}</span>${highlightSearch(e.title, q)}${not ? " 📝" : ""}${tartim ? " ⚖️" : ""}${durum ? `<span class="durum-rozet ${durumCls}">${durumTxt}</span>` : ""}${inVault ? `<span class="durum-rozet durum-dogrulandi">🔐 Kasada</span>` : ""}${rem !== null && Number.isFinite(rem) && !isArch ? `<span class="durum-rozet durum-supheli kalan-sure" data-ev="${esc(e.id)}">⏳ ${formatDuration(rem)}</span>` : ""}${peers.length ? `<span class="durum-rozet durum-supheli">⚠️ Aynı Kaynak</span>` : ""}<br><span class="tur">${esc(e.type)} · ${esc(e.timestamp)}</span></span><span aria-hidden="true">${acik ? "▾" : "▸"}</span></button>
-        ${acik ? `<div class="delil-govde"><div class="kaynak-satiri">${esc(t("archive.source"))} ${esc(e.source || "—")}</div>${durum === "geçersiz" && e.crisisReason ? `<div class="sonuc-kutu kotu">⚠️ ${esc(e.crisisReason)}</div>` : ""}${isArch ? `<div class="sonuc-kutu kotu">📦 Bu belgenin geçerlilik süresi dolduğu için arşivlendi; rapor öncesi geri getirebilirsin.</div>` : ""}${peers.length ? `<div class="sonuc-kutu">⚠️ Aynı kaynak uyarısı (${esc(e.sourceId)}): Bu belge ${esc(peers.join(", "))} ile aynı kaynaktan geliyor; birbirini bağımsız doğrulamıyor.</div>` : ""}<pre>${formatEvidenceContent(e.content, q)}</pre>
+          <span><span class="kimlik">${esc(e.id)}</span>${highlightSearch(e.title, q)}${not ? " 📝" : ""}${tartim ? " ⚖️" : ""}${durum ? `<span class="durum-rozet ${durumCls}">${durumTxt}</span>` : ""}${inVault ? `<span class="durum-rozet durum-dogrulandi">🔐 Kasada</span>` : ""}${rem !== null && Number.isFinite(rem) && !isArch ? `<span class="durum-rozet durum-supheli kalan-sure" data-ev="${esc(e.id)}">⏳ ${formatDuration(rem)}</span>` : ""}${peers.length ? `<span class="durum-rozet durum-supheli">⚠️ Aynı Kaynak</span>` : ""}${retAff ? `<span class="durum-rozet durum-supheli">🔄 İfade Değişti</span>` : ""}<br><span class="tur">${esc(e.type)} · ${esc(e.timestamp)}</span></span><span aria-hidden="true">${acik ? "▾" : "▸"}</span></button>
+        ${acik ? `<div class="delil-govde"><div class="kaynak-satiri">${esc(t("archive.source"))} ${esc(e.source || "—")}</div>${durum === "geçersiz" && e.crisisReason ? `<div class="sonuc-kutu kotu">⚠️ ${esc(e.crisisReason)}</div>` : ""}${isArch ? `<div class="sonuc-kutu kotu">📦 Bu belgenin geçerlilik süresi dolduğu için arşivlendi; rapor öncesi geri getirebilirsin.</div>` : ""}${peers.length ? `<div class="sonuc-kutu">⚠️ Aynı kaynak uyarısı (${esc(e.sourceId)}): Bu belge ${esc(peers.join(", "))} ile aynı kaynaktan geliyor; birbirini bağımsız doğrulamıyor.</div>` : ""}${retAff ? `<div class="sonuc-kutu">🔄 Bu belge, tanığın geri çektiği eski ifadeyle ilişkili olduğu için şüpheli / etkilenmiş durumdadır.</div>` : ""}<pre>${formatEvidenceContent(e.content, q)}</pre>
           <div>${(e.tags || []).map((tg) => `<span class="etiket">#${esc(tg)}</span>`).join("")}</div>
           ${flags.kriz2Expiry ? `<div class="satir" style="margin-top:8px">
             ${isArch
@@ -429,7 +438,7 @@ function openDialog(d) {
 async function soruSor(id) {
   const g = U.game; const d = g.c.dialogues.find((x) => x.id === id);
   const s = g.c.suspects.find((x) => x.id === d.suspectId);
-  if (U.yaziyor || !g.canAsk(id)) return;
+  if (U.yaziyor || !g.canAsk(id, flags.kriz3Retraction)) return;
   U.yaziyor = s.id; U.bekleyen = id; U.aiNotu = null;
   g.state.asked.includes(id) || g.state.asked.push(id);
   cizSorgu();
@@ -438,11 +447,13 @@ async function soruSor(id) {
     yenidenSoyle({ suspect: s, soru: d.question, kayitliCevap: d.answer, vaka: g.c, ayar: { ...ayar, ai: ayar.ai && flags.aiEnabled } }),
     new Promise((r) => setTimeout(r, bekle)),
   ]);
-  const sonuc = g.ask(id, cevap.metin);
+  const sonuc = g.ask(id, cevap.metin, flags.kriz3Retraction);
   U.yaziyor = null; U.bekleyen = null; U.aiNotu = cevap.neden || null;
   for (const e of sonuc.unlocked) U.yeni.add(e.id);
+  const ret = g.checkRetractionTrigger(flags.kriz3Retraction);
   kaydet(); hepsiniCiz();
-  if (sonuc.unlocked.length) tost(`🔓 Yeni delil: ${sonuc.unlocked.map((e) => e.id + " · " + e.title).join(", ")}`);
+  if (ret) tost(`🔄 ${ret.announcement}`);
+  else if (sonuc.unlocked.length) tost(`🔓 Yeni delil: ${sonuc.unlocked.map((e) => e.id + " · " + e.title).join(", ")}`);
 }
 
 function yuvayaKoy(harf, id) {
@@ -458,9 +469,9 @@ function hizliYuvayaKoy(id) {
 }
 
 function bagla() {
-  const r = U.game.link(U.slotA, U.slotB, flags.kriz1Timestamp, flags.wk4SameSource);
+  const r = U.game.link(U.slotA, U.slotB, flags.kriz1Timestamp, flags.wk4SameSource, flags.kriz3Retraction);
   U.sonMesaj = r;
-  if (r.status === "bulundu") { tost(r.invalidWarning || r.sameSourceWarning ? "⚠️ Bağlantı kuruldu (uyarıyı kontrol et)." : "🧵 Yeni çıkarım kuruldu."); U.slotA = U.slotB = null; }
+  if (r.status === "bulundu") { tost(r.invalidWarning || r.sameSourceWarning || r.retractionWarning ? "⚠️ Bağlantı kuruldu (uyarıyı kontrol et)." : "🧵 Yeni çıkarım kuruldu."); U.slotA = U.slotB = null; }
   kaydet(); hepsiniCiz();
 }
 
@@ -490,7 +501,7 @@ function raporAc() {
     if (ev.submitter && ev.submitter.value === "kapat") return;
     ev.preventDefault();
     const f = new FormData(ev.target);
-    const rr = g.submit({ suspectId: f.get("kisi"), causeId: f.get("neden"), evidenceIds: f.getAll("kanit"), confidence: f.get("guven"), kriz1Active: flags.kriz1Timestamp, kriz2Active: flags.kriz2Expiry, wk4Active: flags.wk4SameSource });
+    const rr = g.submit({ suspectId: f.get("kisi"), causeId: f.get("neden"), evidenceIds: f.getAll("kanit"), confidence: f.get("guven"), kriz1Active: flags.kriz1Timestamp, kriz2Active: flags.kriz2Expiry, kriz3Active: flags.kriz3Retraction, wk4Active: flags.wk4SameSource });
     stats = recordRun(stats, {
       caseId: c.id, caseTitle: c.title, report: rr, deductions: g.deductions(),
       hintsUsed: g.state.hintsUsed, difficulty: g.state.difficulty, elapsedSec: g.state.elapsedSec,
@@ -612,6 +623,8 @@ function ayarAc() {
     <fieldset><legend>Kriz & Erişilebilirlik Anahtarları</legend>
       <label class="secenek"><input type="checkbox" id="f-kriz1" ${flags.kriz1Timestamp ? "checked" : ""}><span><b>Kriz 1 (W-B1): Yanlış zaman damgalı delil denetimi</b> (doğrulandı/şüpheli/geçersiz)</span></label>
       <label class="secenek"><input type="checkbox" id="f-kriz2" ${flags.kriz2Expiry ? "checked" : ""}><span><b>Kriz 2: Delil geçerlilik süresi ve kanıt kasası</b></span></label>
+      <label class="secenek"><input type="checkbox" id="f-kriz3" ${flags.kriz3Retraction ? "checked" : ""}><span><b>Kriz 3: Tanık geri çekilme ve yeni diyalog dalı</b></span></label>
+      <div class="satir"><button class="dugme ikincil kucuk" type="button" id="b-kriz3-tetikle">⚡ Tanık Geri Çekilmeyi Şimdi Tetikle (Demo)</button></div>
       <div class="satir">
         <div class="alan" style="flex:1"><label for="f-kriz2-ttl">Delil geçerlilik süresi (saniye, demo için 10–3600)</label><input type="number" id="f-kriz2-ttl" min="10" max="3600" value="${esc(flags.kriz2TtlSeconds)}"></div>
         <div class="alan" style="flex:1"><label for="f-kriz2-cap">Kanıt kasası kapasitesi</label><input type="number" id="f-kriz2-cap" min="1" max="10" value="${esc(flags.kriz2VaultCapacity)}"></div>
@@ -649,6 +662,12 @@ function ayarAc() {
     <div class="satir"><button class="dugme" type="submit" id="a-kaydet" value="kaydet">${esc(t("settings.save"))}</button></div></form>`;
   openDialog(d);
 
+  $("#b-kriz3-tetikle")?.addEventListener("click", () => {
+    flags.kriz3Retraction = true;
+    const ret = U.game.triggerRetraction(true);
+    kaydet(); hepsiniCiz(); d.close();
+    tost(ret ? `🔄 ${ret.announcement}` : "Bu vakada tanık geri çekilme tanımı yok.");
+  });
   $("#a-key-sil").addEventListener("click", () => { $("#a-key").value = ""; ayar.key = ""; depo.write("ak.ayar", ayar); tost("API anahtarı silindi."); });
   $("#a-demo").addEventListener("click", () => {
     const g = U.game;
@@ -706,6 +725,7 @@ function ayarAc() {
     flags = {
       ...flags, aiEnabled: ayar.ai, kriz1Timestamp: $("#f-kriz1").checked,
       kriz2Expiry: $("#f-kriz2").checked,
+      kriz3Retraction: $("#f-kriz3").checked,
       kriz2TtlSeconds: Math.max(10, Number($("#f-kriz2-ttl").value) || 120),
       kriz2VaultCapacity: Math.max(1, Number($("#f-kriz2-cap").value) || 3),
       wk4SameSource: $("#f-wk4").checked, wk8MidGameReload: $("#f-wk8").checked,
