@@ -441,7 +441,11 @@ function raporAc() {
     ${g.deductions().length < 3 ? `<p class="uyari">${esc(t("report.warnFew", { count: g.deductions().length }))}</p>` : ""}
     <fieldset><legend>${esc(t("report.q1"))}</legend>${c.suspects.map((s) => `<label class="secenek"><input type="radio" name="kisi" value="${esc(s.id)}" required><span><b>${esc(s.name)}</b> · ${esc(s.role)}</span></label>`).join("")}</fieldset>
     <fieldset><legend>${esc(t("report.q2"))}</legend>${c.causes.map((x) => `<label class="secenek"><input type="radio" name="neden" value="${esc(x.id)}" required><span><b>${esc(x.label)}</b><br><small class="ipucu">${esc(x.hint || "")}</small></span></label>`).join("")}</fieldset>
-    <fieldset><legend>${esc(t("report.q3"))}</legend>${g.visibleEvidence().map((e) => `<label class="secenek"><input type="checkbox" name="kanit" value="${esc(e.id)}"><span><b>${esc(e.id)}</b> · ${esc(e.title)} <small class="ipucu">(${esc(e.type)} · ${esc(e.timestamp)})</small></span></label>`).join("")}</fieldset>
+    <fieldset><legend>${esc(t("report.q3"))}</legend>${g.visibleEvidence().map((e) => {
+      const durum = flags.kriz1Timestamp ? g.evidenceStatus(e.id, true) : null;
+      const durumBadge = durum ? ` <span class="durum-rozet ${durum === "geçersiz" ? "durum-gecersiz" : durum === "şüpheli" ? "durum-supheli" : "durum-dogrulandi"}">${durum === "geçersiz" ? "✗ Geçersiz" : durum === "şüpheli" ? "? Şüpheli" : "✓ Doğrulandı"}</span>` : "";
+      return `<label class="secenek"><input type="checkbox" name="kanit" value="${esc(e.id)}"><span><b>${esc(e.id)}</b> · ${esc(e.title)}${durumBadge} <small class="ipucu">(${esc(e.type)} · ${esc(e.timestamp)})</small></span></label>`;
+    }).join("")}</fieldset>
     <fieldset><legend>${esc(t("report.q4"))}</legend>${[
       ["düşük", t("report.confLow")],
       ["orta", t("report.confMed")],

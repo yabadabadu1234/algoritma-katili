@@ -59,7 +59,10 @@
     "crisis": {
       "invalidEvidence": ["E4"],
       "suspectEvidence": ["E11", "E12"],
-      "explanation": "Kriz Bulgusu (Yanlış Zaman Damgası): Bastion sunucusunun NTP saati 1 saat geri kaldığı için E4 kaydı gerçekte 08:41'de değil, çöküşten sonra 09:41'de oluşmuştur. Bu nedenle E4 artık geçersizdir ve E4'e dayanan çıkarım (D4) hükme esas alınamaz. Ancak zorunlu kanıt zinciri (E2, E3, E5, E6) sağlamdır ve vaka yine çözülebilir."
+      "explanation": "Kriz Bulgusu (Yanlış Zaman Damgası): Bastion sunucusunun NTP saati 1 saat geri kaldığı için E4 kaydı gerçekte 08:41'de değil, çöküşten sonra 09:41'de oluşmuştur. Bu nedenle E4 artık geçersizdir ve E4'e dayanan çıkarım (D4) hükme esas alınamaz. Ancak zorunlu kanıt zinciri (E2, E3, E5, E6) sağlamdır ve vaka yine çözülebilir.",
+      "wrongSuspectFeedback": {
+        "mert": "Emre: \"Mert'i mi suçluyorsun? E4 kaydı saat kayması yüzünden geçersiz sayıldı ama yetki tablosuna (E10) bakınca Mert'in prod yetkisi zaten salt okunurmuş. Dosyayı kopyalayan svc-sync hesabıymış (E5); elimizde Mert'i suçlayan geçerli bir kanıt yok!\""
+      }
     },
     "explanation": "Kaan, uykusuz bir gecenin ardından 07:52'de hotfix'i eski bir şablondan kopyaladı; bu yüzden schema_version 3'ten 2'ye düştü ve embedding_dim alanı silindi (E2). Değişiklik 08:05'te staging'e girdi (E3). Sabah 08:42'de kimsenin kapatmadığı sync-config zamanlayıcısı tetiklendi ve şema doğrulaması kapalı olduğu için bozuk dosyayı prod'a kopyaladı (E5). Servis 09:00'da şema 3 beklerken 2 buldu ve çöktü (E6). Mert aslında 08:41'de zamanlayıcıyı kapatmaya çalışmış ama yetkisi salt okunur olduğu için reddedilmişti (E4, E10).",
     "timeline": [

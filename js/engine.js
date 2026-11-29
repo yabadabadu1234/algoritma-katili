@@ -473,7 +473,10 @@ export class Game {
       summary: fiqhRationale,
     };
 
-    if (!kisi) mesajlar.push((T.wrongSuspectFeedback || {})[suspectId] || "Seçtiğin kişiyi suçlayan zorunlu bir delil zinciri yok; belgelere tekrar bak.");
+    if (!kisi) {
+      const crisisFb = kriz1Active ? (T.crisis?.wrongSuspectFeedback || {})[suspectId] : null;
+      mesajlar.push(crisisFb || (T.wrongSuspectFeedback || {})[suspectId] || "Seçtiğin kişiyi suçlayan zorunlu bir delil zinciri yok; belgelere tekrar bak.");
+    }
     if (!neden) {
       const secilen = this.c.causes.find((c) => c.id === causeId);
       mesajlar.push(`Önerdiğin neden ("${secilen ? secilen.label : causeId}") eldeki sistem kayıtlarıyla örtüşmüyor.`);

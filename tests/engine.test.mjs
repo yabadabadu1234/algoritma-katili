@@ -291,6 +291,9 @@ ok("Kriz 1 (W-B1): geçersiz delil kanıt sayılmaz, bağlı çıkarım uyarıl�
   assert.ok(r.mesajlar.some((m) => m.includes("E4") && m.includes("doğru kanıt sayılmadı")));
   // Kriz kapalıyken eski akış bozulmaz:
   assert.equal(g.evidenceStatus("E4", false), "doğrulandı");
+  // Kriz açıkken yanlış tahminde müvekkil E4'ü geçerli delil gibi anmaz:
+  const wrongKriz = g.submit({ suspectId: "mert", causeId: "kotu-niyet", evidenceIds: ["E10"], confidence: "orta", kriz1Active: true });
+  assert.ok(wrongKriz.mesajlar.some((m) => m.includes("geçersiz sayıldı")));
 });
 
 console.log(`\n${n} sınama geçti.`);
