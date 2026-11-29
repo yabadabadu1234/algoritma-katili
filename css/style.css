@@ -70,6 +70,8 @@ body{height:100dvh;display:flex;flex-direction:column;padding-bottom:0}
 .vaka-kart{background:var(--yuzey2);border:1px solid var(--cizgi);border-radius:10px;padding:10px 12px;text-align:left;cursor:pointer;color:inherit;font:inherit;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:48px}
 .vaka-kart[aria-pressed="true"]{border-color:var(--vurgu);box-shadow:0 0 0 1px var(--vurgu)}
 .vaka-kart small{color:var(--soluk);display:block}
+.vaka-kart>span:first-child{flex:1 1 auto;min-width:0}
+.vaka-kart>span:last-child{flex:0 0 auto;white-space:nowrap}
 
 /* şüpheliler */
 .supheliler{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:12px 0}
@@ -197,6 +199,11 @@ input[type=text],input[type=password],input[type=number],select{font:inherit;pad
   .supheliler{grid-template-columns:1fr 1fr}
   .yuva-satir{grid-template-columns:1fr}.ip{display:none}
   .marka h1{font-size:1rem}
+  .ust{gap:6px}
+  .ust-sag{width:100%;gap:6px}
+  .ust-sag .rozet{font-size:.75rem;padding:2px 8px}
+  .ust-sag .dugme{flex:1 1 auto;padding:4px 8px;font-size:.75rem;min-height:44px}
+  .ust-sag .dugme.kucuk{flex:0 0 44px}
   dialog{width:100vw;max-height:100dvh;border-radius:0}
 }
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}

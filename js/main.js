@@ -634,7 +634,7 @@ function rehberAc() {
     <label class="secenek"><input type="checkbox" id="r-tekrar" ${depo.read("ak.rehberGorulduu", false) ? "checked" : ""}><span>Bir daha otomatik gösterme</span></label>
     <button class="dugme" id="b-basla" type="button">Anladım, başlayalım</button></div>`;
   openDialog(d);
-  $("#b-basla").addEventListener("click", () => { depo.write("ak.rehberGorulduu", true); d.close(); });
+  $("#b-basla").addEventListener("click", () => { depo.write("ak.rehberGorulduu", $("#r-tekrar").checked || !depo.read("ak.rehberIlk", false)); depo.write("ak.rehberIlk", true); d.close(); });
 }
 
 function olaylariBagla() {
