@@ -151,9 +151,9 @@
       "tags": ["git", "burak", "tuzak"]
     },
     {
-      "id": "M8", "type": "toplantı notu", "title": "Sabah kriz inceleme tutanağı", "timestamp": "06:25", "locked": true,
-      "source": "Defne'nin ilettiği acil tutanak",
-      "content": "Model ağırlıklarında hata yok; sorun eğitim verisinin %78 oranında tek markaya kayması.",
+      "id": "M8", "type": "toplantı notu", "title": "Defne'nin ön teknik inceleme notu", "timestamp": "06:35", "locked": true,
+      "source": "Defne'nin görüşmede paylaştığı taslak not",
+      "content": "Ön teknik inceleme (henüz yönetime raporlanmadı): Model ağırlıklarında anormallik yok; eğitim verisinin %78 oranında tek markaya kaydığı görülüyor.",
       "tags": ["toplantı", "veri"]
     },
     {
@@ -191,7 +191,7 @@
     { "id": "defne-1", "suspectId": "defne", "question": "05:10 değerlendirme raporunda ne görünüyordu?",
       "answer": "Top-5 önerilerin %94'ü tek markaydı. Ama birisi otomatik kalite kapısını kapattığı için model durmadı; paneli açıp göstereyim.", "unlocks": ["M6"] },
     { "id": "defne-2", "suspectId": "defne", "question": "Sorun model kodunda mıydı?",
-      "answer": "Hayır, sabah incelemesinde ağırlıkların değil eğitim verisinin %78 yanlı olduğu çıktı. Tutanağı paylaşayım.", "unlocks": ["M8"] },
+      "answer": "Az önce ağırlıkları kontrol ettim; kodda veya ağırlıklarda hata yok, eğitim verisi %78 tek markaya kaymış görünüyor. Murat Bey'e henüz iletemedim, notu sizinle paylaşayım.", "unlocks": ["M8"] },
     { "id": "defne-3", "suspectId": "defne", "question": "Burak'ın parametre değişikliği buna yol açar mı?",
       "answer": "Öğrenme oranını 0.0008 yapmak tek markayı %94 öne çıkaramaz.", "unlocks": [] },
     { "id": "burak-1", "suspectId": "burak", "question": "03:15'teki git değişikliğin neydi?",
@@ -223,6 +223,6 @@
     { "id": "MD7", "evidenceIds": ["M6", "M11"], "kind": "ilişki",
       "finding": "Kapı açık kalmış: Zeynep 05:10 uyarısını 05:20'de bildirdi (M11), ancak kalite kapısı kapalı olduğu için yayın sürdü (M6)." },
     { "id": "MD8", "evidenceIds": ["M4", "M8"], "kind": "ilişki",
-      "finding": "Kök neden doğrulaması: Sabah tutanağı (M8), Kubeflow logundaki %78 veri yanlılığını (M4) doğruluyor." }
+      "finding": "Kök neden doğrulaması: Defne'nin ön teknik incelemesi (M8), Kubeflow logundaki %78 veri yanlılığını (M4) doğruluyor." }
   ]
 }

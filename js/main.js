@@ -47,6 +47,8 @@ function applyPreferences() {
   $("#b-ayar").textContent = t("nav.settings");
   $("#b-istatistik").textContent = t("nav.stats");
   $("#b-istatistik").hidden = !flags.stats;
+  const tabMap = { vaka: "tab.case", arsiv: "tab.archive", sorgu: "tab.interrogate", pano: "tab.board", zaman: "tab.timeline" };
+  $$(".sekmeler button").forEach((b) => { if (tabMap[b.dataset.sekme]) b.textContent = t(tabMap[b.dataset.sekme]); });
   const aiBadge = $("#ai-durum");
   const aiOn = Boolean(ayar.ai && ayar.key);
   aiBadge.textContent = aiOn ? t("status.aiOn") : t("status.aiOff");
@@ -153,7 +155,17 @@ function cizUst() {
 }
 
 function cizOneriCubugu() {
-  const msg = U.game.getClientReaction();
+  let msg;
+  if (getLang() === "en") {
+    const p = U.game.analyzeProgress();
+    const hasCon = U.game.deductions().some((d) => d.kind === "çelişki");
+    if (p.readyForReport) msg = `${t("dispatch.label")}: ${t("dispatch.ready")}`;
+    else if (hasCon) msg = `${t("dispatch.label")}: ${t("dispatch.contradiction")}`;
+    else if (U.game.state.discovered.length > U.game.c.evidence.filter((e) => !e.locked).length) msg = `${t("dispatch.label")}: ${t("dispatch.unlocked")}`;
+    else msg = `${t("dispatch.label")}: ${t("dispatch.early")}`;
+  } else {
+    msg = U.game.getClientReaction();
+  }
   $("#oneri-cubugu").innerHTML = `<span>💬 ${esc(msg)}</span><a href="editor.html" class="alt" style="color:var(--bilgi)">🛠️ ${esc(t("nav.editor"))}</a>`;
 }
 
@@ -161,10 +173,10 @@ function cizMiniPano() {
   const el = $("#mini-pano");
   if (!U.slotA && !U.slotB) { el.hidden = true; return; }
   el.hidden = false;
-  el.innerHTML = `<span>🧵 Masa Teorisi: <b>${esc(U.slotA || "—")}</b> ⟷ <b>${esc(U.slotB || "—")}</b></span>
+  el.innerHTML = `<span>🧵 ${esc(t("board.miniTitle"))} <b>${esc(U.slotA || "—")}</b> ⟷ <b>${esc(U.slotB || "—")}</b></span>
     <div class="satir">
-      ${U.slotA && U.slotB ? `<button class="dugme kucuk" type="button" id="b-mini-bagla">Bağla</button>` : ""}
-      <button class="dugme ikincil kucuk" type="button" data-sekme="pano">Panoya git</button>
+      ${U.slotA && U.slotB ? `<button class="dugme kucuk" type="button" id="b-mini-bagla">${esc(t("board.miniLink"))}</button>` : ""}
+      <button class="dugme ikincil kucuk" type="button" data-sekme="pano">${esc(t("board.miniGo"))}</button>
     </div>`;
 }
 
@@ -178,7 +190,7 @@ function cizVaka() {
       const st = stats.solvedCases?.[vc.id];
       return `<button type="button" class="vaka-kart" data-vaka-sec="${esc(vc.id)}" aria-pressed="${vc.id === c.id}">
         <span><b>${esc(vc.title)}</b><small>${esc(vc.client?.name || vc.brief?.company || "")} · ~${vc.estimatedMinutes || 10} dk</small></span>
-        <span>${st ? `🤝 %${st.bestScore}` : "Yeni Çağrı"}</span>
+        <span>${st ? `🤝 %${st.bestScore}` : esc(t("case.newCall"))}</span>
       </button>`;
     }).join("")}</div>` : "";
 
@@ -190,14 +202,14 @@ function cizVaka() {
       <div class="muv-ust"><span style="font-size:22px" aria-hidden="true">${esc(cl.emoji || "😰")}</span>
         <div><b>${esc(cl.name)}</b> <small class="ipucu">(${esc(cl.role)})</small></div></div>
       <div>${esc(cl.openingMessage || b.summary)}</div>
-      ${cl.stakes ? `<div class="muv-kor"><b>Risk:</b> ${esc(cl.stakes)}</div>` : ""}
-      ${cl.initialHunch ? `<div class="muv-kor"><b>İlk Şüphesi:</b> "${esc(cl.initialHunch)}"</div>` : ""}
-      ${cl.blindSpot ? `<div class="muv-kor"><b>Kör Nokta:</b> "${esc(cl.blindSpot)}"</div>` : ""}
+      ${cl.stakes ? `<div class="muv-kor"><b>${esc(t("case.stakes"))}</b> ${esc(cl.stakes)}</div>` : ""}
+      ${cl.initialHunch ? `<div class="muv-kor"><b>${esc(t("case.hunch"))}</b> "${esc(cl.initialHunch)}"</div>` : ""}
+      ${cl.blindSpot ? `<div class="muv-kor"><b>${esc(t("case.blindSpot"))}</b> "${esc(cl.blindSpot)}"</div>` : ""}
     </div>
     <p class="ozet">${esc(b.summary)}</p>
     <div class="hedef"><b>${esc(t("case.goal"))}</b> ${esc(b.goal)}</div>
     <div class="satir" style="margin-top:10px">
-      <label for="v-zorluk" class="ipucu" style="margin:0">Soruşturma sıkılığı:</label>
+      <label for="v-zorluk" class="ipucu" style="margin:0">${esc(t("case.strictness"))}</label>
       <select id="v-zorluk" style="width:auto;min-height:38px">
         ${Object.values(DIFFICULTIES).map((d) => `<option value="${d.id}" ${g.state.difficulty === d.id ? "selected" : ""}>${esc(t(d.labelKey))}</option>`).join("")}
       </select>
@@ -232,29 +244,29 @@ function cizSorgu() {
 
   $("#p-sorgu").innerHTML = `
     <h2 id="h-sorgu">🕵️ ${esc(t("interrogate.title"))}</h2>
-    <p class="ipucu">Dışarıdan çağrılan araştırmacı olarak ekip üyeleriyle görüş. Bazı belgeler ancak doğru soruyla masaya gelir.</p>
+    <p class="ipucu">${esc(t("interrogate.hint"))}</p>
     <div class="supheliler">${sup}</div>
     <div class="profil">
       <b>${esc(s.name)}</b> · ${esc(s.role)}<br>${esc(s.profile)}<br>
       ${(s.traits || []).map((tr) => `<span class="etiket">${esc(tr)}</span>`).join("")}
       <div class="satir" style="margin-top:8px">
-        <span class="ipucu" style="margin:0">Not işareti:</span>
-        ${[["", "Temiz"], ["⚠️", "Baş Şüpheli"], ["❓", "İzle"], ["✓", "Elendi"]].map(([mk, lbl]) => `<button type="button" class="dugme ikincil kucuk" data-isaret="${esc(s.id)}:${esc(mk)}" style="min-height:34px;padding:2px 8px">${mk ? mk + " " : ""}${lbl}</button>`).join("")}
+        <span class="ipucu" style="margin:0">${esc(t("interrogate.markLabel"))}</span>
+        ${[["", t("interrogate.markClear")], ["⚠️", t("interrogate.markSuspect")], ["❓", t("interrogate.markWatch")], ["✓", t("interrogate.markCleared")]].map(([mk, lbl]) => `<button type="button" class="dugme ikincil kucuk" data-isaret="${esc(s.id)}:${esc(mk)}" style="min-height:34px;padding:2px 8px">${mk ? mk + " " : ""}${esc(lbl)}</button>`).join("")}
       </div>
     </div>
-    ${celiskiler.length ? `<div class="sonuc-kutu kotu">⚡ <b>İfade Çelişkisi Yakalandı:</b> ${celiskiler.map((x) => esc(x.finding)).join(" ")}</div>` : ""}
+    ${celiskiler.length ? `<div class="sonuc-kutu kotu">⚡ <b>${esc(t("interrogate.contradiction"))}</b> ${celiskiler.map((x) => esc(x.finding)).join(" ")}</div>` : ""}
     <div class="ipucu">${esc(t("interrogate.questions", { asked: sorulanSay, total: sorular.length }))}</div>
     <div class="sorular">${sorular.map((d) => {
       const kilitli = !g.canAsk(d.id);
-      const ipucuRozet = diff.showQuestionHint && (d.unlocks || []).length && !g.hasAsked(d.id) ? `<span class="etiket">🔓 Belge saklıyor olabilir</span>` : "";
+      const ipucuRozet = diff.showQuestionHint && (d.unlocks || []).length && !g.hasAsked(d.id) ? `<span class="etiket">🔓 ${esc(t("interrogate.mayHide"))}</span>` : "";
       return `<button class="soru ${g.hasAsked(d.id) ? "sorulmus" : ""} ${kilitli ? "kilitli-soru" : ""}" type="button" data-soru="${esc(d.id)}" ${U.yaziyor || kilitli ? "disabled" : ""}>
-        <span>${kilitli ? `🔒 (Önce ${(d.requires || []).join(", ")} belgesini gör) ` : ""}${esc(d.question)}</span>${ipucuRozet}
+        <span>${kilitli ? `🔒 (${esc(t("interrogate.requires", { reqs: (d.requires || []).join(", ") }))}) ` : ""}${esc(d.question)}</span>${ipucuRozet}
       </button>`;
     }).join("")}</div>
     <div class="konusma" id="konusma" aria-live="polite">${konusma.length ? konusma.map((d) => `
-      <div class="balon ben"><span class="kim">Dedektif (Sen)</span>${esc(d.question)}</div>
+      <div class="balon ben"><span class="kim">${esc(t("interrogate.you"))}</span>${esc(d.question)}</div>
       ${U.bekleyen === d.id ? "" : `<div class="balon o"><span class="kim">${esc(s.name)}</span>${esc(g.state.shown[d.id] || d.answer)}</div>`}`).join("")
-      : `<div class="ipucu">Görüşme kaydı henüz boş. Yukarıdan bir soru seç.</div>`}
+      : `<div class="ipucu">${esc(t("interrogate.emptyLog"))}</div>`}
       ${U.yaziyor === s.id ? `<div class="balon o yaziyor">${esc(t("interrogate.thinking", { name: s.name }))}</div>` : ""}
       ${U.aiNotu ? `<div class="ipucu">ℹ️ ${esc(U.aiNotu)}</div>` : ""}</div>`;
   const k = $("#konusma"); if (k) k.scrollTop = k.scrollHeight;
@@ -264,8 +276,8 @@ function slotHtml(id, harf) {
   const e = id && U.game.evidence(id);
   return `<div class="yuva ${e ? "dolu" : ""}" data-yuva="${harf}" tabindex="0" aria-label="Delil yuvası ${harf}">
     ${e ? `<b>${esc(e.id)} · ${esc(e.title)}</b><small>${esc(e.type)} · ${esc(e.timestamp)}</small>
-        <button class="dugme ikincil kucuk" type="button" data-bosalt="${harf}" style="margin-top:6px;align-self:flex-start">Kaldır</button>`
-      : `<small>Delil ${harf}: Arşivden buraya sürükle ya da “${harf} yuvasına” düğmesini kullan.</small>`}</div>`;
+        <button class="dugme ikincil kucuk" type="button" data-bosalt="${harf}" style="margin-top:6px;align-self:flex-start">${esc(t("board.remove"))}</button>`
+      : `<small>${esc(t("board.slotEmpty", { slot: harf }))}</small>`}</div>`;
 }
 
 function cizPano() {
@@ -274,7 +286,7 @@ function cizPano() {
   const sonuc = U.sonMesaj ? `<div class="sonuc-kutu ${U.sonMesaj.status === "bulundu" ? "iyi" : U.sonMesaj.status === "yinelendi" ? "" : "kotu"}" role="status">${esc(U.sonMesaj.message)}</div>` : "";
   $("#p-pano").innerHTML = `
     <h2 id="h-pano">🧵 ${esc(t("board.title"))}</h2>
-    <p class="ipucu">İki delili yuvalara koy ve bağla. Gerçek bir bağ varsa çıkarım olarak kayda geçer; çelişkileri de burada yakalarsın.</p>
+    <p class="ipucu">${esc(t("board.hint"))}</p>
     <div class="yuva-satir">${slotHtml(U.slotA, "A")}<div class="ip" aria-hidden="true">⟷</div>${slotHtml(U.slotB, "B")}</div>
     <div class="satir">
       <button class="dugme" id="b-bagla" type="button" ${U.slotA && U.slotB ? "" : "disabled"}>${esc(t("board.link"))}</button>
@@ -315,7 +327,7 @@ function cizArsiv() {
   const q = U.arama.trim();
   $("#p-arsiv").innerHTML = `
     <h2 id="h-arsiv">🗄️ ${esc(t("archive.title"))}</h2>
-    <p class="ipucu">Bir delile dokun, içini oku. Kategoriye göre süz ya da ara.</p>
+    <p class="ipucu">${esc(t("archive.hint"))}</p>
     <div class="suzgec" role="group" aria-label="Kategori süzgeci">${turler.map((v) => `<button type="button" data-suzgec="${esc(v)}" aria-pressed="${U.suzgec === v}">${esc(etiketAdi(v))}</button>`).join("")}</div>
     <input class="arama" type="search" id="arama" placeholder="${esc(t("archive.searchPlaceholder"))}" value="${esc(U.arama)}" aria-label="Delillerde ara">
     ${liste.length ? liste.map((e) => {
@@ -324,13 +336,13 @@ function cizArsiv() {
       return `<article class="delil ${U.yeni.has(e.id) ? "yeni" : ""} ${U.slotA === e.id ? "secili-a" : ""} ${U.slotB === e.id ? "secili-b" : ""}" draggable="true" data-delil="${esc(e.id)}">
         <button class="delil-baslik" type="button" data-ac="${esc(e.id)}" aria-expanded="${acik}">
           <span><span class="kimlik">${esc(e.id)}</span>${highlightSearch(e.title, q)}${not ? " 📝" : ""}<br><span class="tur">${esc(e.type)} · ${esc(e.timestamp)}</span></span><span aria-hidden="true">${acik ? "▾" : "▸"}</span></button>
-        ${acik ? `<div class="delil-govde"><div class="kaynak-satiri">Kaynak: ${esc(e.source || "—")}</div><pre>${formatEvidenceContent(e.content, q)}</pre>
+        ${acik ? `<div class="delil-govde"><div class="kaynak-satiri">${esc(t("archive.source"))} ${esc(e.source || "—")}</div><pre>${formatEvidenceContent(e.content, q)}</pre>
           <div>${(e.tags || []).map((tg) => `<span class="etiket">#${esc(tg)}</span>`).join("")}</div>
-          ${flags.notes ? `<input class="not-alani" type="text" data-not="${esc(e.id)}" placeholder="Dedektif notu ekle…" value="${esc(not)}" aria-label="${esc(e.id)} notu">` : ""}
+          ${flags.notes ? `<input class="not-alani" type="text" data-not="${esc(e.id)}" placeholder="${esc(t("archive.notePlaceholder"))}" value="${esc(not)}" aria-label="${esc(e.id)} notu">` : ""}
           <div class="satir" style="margin-top:8px">
-            <button class="dugme ikincil kucuk" type="button" data-hizli-yuva="${esc(e.id)}">+ Boş yuvaya koy</button>
-            <button class="dugme ikincil kucuk" type="button" data-yuvaya="A:${esc(e.id)}">A yuvasına</button>
-            <button class="dugme ikincil kucuk" type="button" data-yuvaya="B:${esc(e.id)}">B yuvasına</button>
+            <button class="dugme ikincil kucuk" type="button" data-hizli-yuva="${esc(e.id)}">${esc(t("archive.toEmptySlot"))}</button>
+            <button class="dugme ikincil kucuk" type="button" data-yuvaya="A:${esc(e.id)}">${esc(t("archive.toSlot", { slot: "A" }))}</button>
+            <button class="dugme ikincil kucuk" type="button" data-yuvaya="B:${esc(e.id)}">${esc(t("archive.toSlot", { slot: "B" }))}</button>
           </div></div>` : ""}
       </article>`;
     }).join("") : `<div class="bos">${esc(t("archive.empty"))}</div>`}
@@ -342,7 +354,7 @@ function cizZaman() {
   const yuzde = Math.round((g.state.discovered.length / g.c.evidence.length) * 100);
   $("#p-zaman").innerHTML = `
     <h2 id="h-zaman">⏱️ ${esc(t("timeline.title"))}</h2>
-    <p class="ipucu">Kırmızı noktalar sabit olaylardır, mavi noktalar bulduğun delillerdir (%${yuzde} tamamlandı).</p>
+    <p class="ipucu">${esc(t("timeline.hint", { pct: yuzde }))}</p>
     <div class="bar" role="progressbar" aria-valuenow="${yuzde}" aria-valuemin="0" aria-valuemax="100" aria-label="Delillere ulaşma oranı"><span style="width:${yuzde}%"></span></div>
     <ol class="zaman">${tl.map((x) => `<li class="${x.kind}"><time>${esc(x.t)}</time>${esc(x.text)}${x.kind === "delil" ? `<br><span class="tur">${esc(x.id)} · ${esc(x.type)}</span>` : ""}</li>`).join("")}</ol>
     <button class="dugme" id="b-rapor2" type="button" style="width:100%">${esc(t("case.submit"))}</button>`;
@@ -422,18 +434,18 @@ function raporAc() {
   const r = g.state.report;
   if (r) { sonucGoster(r); return; }
   d.innerHTML = `<form class="d-ic" method="dialog" id="f-rapor">
-    <div class="d-ust"><h2 id="h-sonuc">⚖️ ${esc(t("report.title"))}</h2><button class="dugme ikincil kucuk" value="kapat" type="submit">Kapat</button></div>
-    <p class="ipucu">Sayın <b>${esc(cl.name)}</b>, yaptığım bağımsız inceleme sonucunda bulgularımı aşağıda sunuyorum.</p>
-    ${g.deductions().length < 3 ? `<p class="uyari">⚠️ Panoda yalnızca ${g.deductions().length} bağlantı kurdun. Müvekkilin yönetim önüne çıkabilmesi için kanıt zincirini en az 3 bağlantıyla kurman gerekir.</p>` : ""}
-    <fieldset><legend>1) Olaydan sorumlu gördüğüm kişi</legend>${c.suspects.map((s) => `<label class="secenek"><input type="radio" name="kisi" value="${esc(s.id)}" required><span><b>${esc(s.name)}</b> · ${esc(s.role)}</span></label>`).join("")}</fieldset>
-    <fieldset><legend>2) Olayın gerçek nedeni</legend>${c.causes.map((x) => `<label class="secenek"><input type="radio" name="neden" value="${esc(x.id)}" required><span><b>${esc(x.label)}</b><br><small class="ipucu">${esc(x.hint || "")}</small></span></label>`).join("")}</fieldset>
-    <fieldset><legend>3) Masaya koyduğun kanıt belgeleri</legend>${g.visibleEvidence().map((e) => `<label class="secenek"><input type="checkbox" name="kanit" value="${esc(e.id)}"><span><b>${esc(e.id)}</b> · ${esc(e.title)} <small class="ipucu">(${esc(e.type)} · ${esc(e.timestamp)})</small></span></label>`).join("")}</fieldset>
-    <fieldset><legend>4) Müvekkile vereceğin güvence</legend>${[
-      ["düşük", "Ön bulgu — ek inceleme gerekebilir"],
-      ["orta", "Güçlü kanaat — işlem başlatılabilir"],
-      ["yüksek", "Kesin kanıt — kurul ve hukuk önüne çıkılabilir"],
-    ].map(([k, lbl]) => `<label class="secenek"><input type="radio" name="guven" value="${k}" ${k === "orta" ? "checked" : ""}><span>${lbl}</span></label>`).join("")}</fieldset>
-    <button class="dugme" type="submit" value="sun">Raporu Müvekkile Teslim Et</button></form>`;
+    <div class="d-ust"><h2 id="h-sonuc">⚖️ ${esc(t("report.title"))}</h2><button class="dugme ikincil kucuk" value="kapat" type="submit">${esc(t("nav.close"))}</button></div>
+    <p class="ipucu">${esc(t("report.intro", { name: cl.name }))}</p>
+    ${g.deductions().length < 3 ? `<p class="uyari">${esc(t("report.warnFew", { count: g.deductions().length }))}</p>` : ""}
+    <fieldset><legend>${esc(t("report.q1"))}</legend>${c.suspects.map((s) => `<label class="secenek"><input type="radio" name="kisi" value="${esc(s.id)}" required><span><b>${esc(s.name)}</b> · ${esc(s.role)}</span></label>`).join("")}</fieldset>
+    <fieldset><legend>${esc(t("report.q2"))}</legend>${c.causes.map((x) => `<label class="secenek"><input type="radio" name="neden" value="${esc(x.id)}" required><span><b>${esc(x.label)}</b><br><small class="ipucu">${esc(x.hint || "")}</small></span></label>`).join("")}</fieldset>
+    <fieldset><legend>${esc(t("report.q3"))}</legend>${g.visibleEvidence().map((e) => `<label class="secenek"><input type="checkbox" name="kanit" value="${esc(e.id)}"><span><b>${esc(e.id)}</b> · ${esc(e.title)} <small class="ipucu">(${esc(e.type)} · ${esc(e.timestamp)})</small></span></label>`).join("")}</fieldset>
+    <fieldset><legend>${esc(t("report.q4"))}</legend>${[
+      ["düşük", t("report.confLow")],
+      ["orta", t("report.confMed")],
+      ["yüksek", t("report.confHigh")],
+    ].map(([k, lbl]) => `<label class="secenek"><input type="radio" name="guven" value="${k}" ${k === "orta" ? "checked" : ""}><span>${esc(lbl)}</span></label>`).join("")}</fieldset>
+    <button class="dugme" type="submit" value="sun">${esc(t("report.submitBtn"))}</button></form>`;
   openDialog(d);
   $("#f-rapor").addEventListener("submit", (ev) => {
     if (ev.submitter && ev.submitter.value === "kapat") return;
@@ -461,26 +473,26 @@ function sonucGoster(r) {
   const adlar = Object.fromEntries(c.suspects.map((s) => [s.id, s.name]));
   const bd = r.breakdown || {};
   d.innerHTML = `<div class="d-ic">
-    <div class="d-ust"><h2 id="h-sonuc">📋 ${esc(t("report.resultTitle"))}</h2><form method="dialog"><button class="dugme ikincil kucuk">Kapat</button></form></div>
+    <div class="d-ust"><h2 id="h-sonuc">📋 ${esc(t("report.resultTitle"))}</h2><form method="dialog"><button class="dugme ikincil kucuk">${esc(t("nav.close"))}</button></form></div>
     <div class="muvekkil-tepki">${esc(r.clientReaction || "")}</div>
     <div class="satir" style="justify-content:space-between">
       <div><b>${esc(r.karar)}</b></div>
-      <div class="puan" style="font-size:2rem">%${r.puan}<small style="font-size:14px;color:var(--soluk)"> Dosya Sağlamlığı</small></div>
+      <div class="puan" style="font-size:2rem">%${r.puan}<small style="font-size:14px;color:var(--soluk)"> ${esc(t("report.strength"))}</small></div>
     </div>
     <div class="dagilim">
-      <div>Sorumlu<b>${r.kisi ? "✓ Doğrulandı" : "✗ Örtüşmüyor"}</b></div>
-      <div>Kök Neden<b>${r.neden ? "✓ Doğrulandı" : "✗ Örtüşmüyor"}</b></div>
-      <div>Ana Kanıtlar<b>${r.kapsam}/${r.gerekliSayisi}</b></div>
-      <div>Destek / Bağ<b>${r.destekSayisi} / ${r.cikarim}</b></div>
-      <div>İlgisiz İz / Danışma<b>${r.tuzakSayisi} / ${r.hintsUsed || 0}</b></div>
+      <div>${esc(t("report.culprit"))}<b>${esc(r.kisi ? t("report.verified") : t("report.mismatch"))}</b></div>
+      <div>${esc(t("report.cause"))}<b>${esc(r.neden ? t("report.verified") : t("report.mismatch"))}</b></div>
+      <div>${esc(t("report.reqEv"))}<b>${r.kapsam}/${r.gerekliSayisi}</b></div>
+      <div>${esc(t("report.supLinks"))}<b>${r.destekSayisi} / ${r.cikarim}</b></div>
+      <div>${esc(t("report.decoyHints"))}<b>${r.tuzakSayisi} / ${r.hintsUsed || 0}</b></div>
     </div>
-    ${(r.evidenceRoles || []).length ? `<div><b>Masaya Koyduğun Belgelerin Etkisi:</b><br>${r.evidenceRoles.map((x) => `<span class="rol-etiket rol-${esc(x.role)}">${esc(x.id)}: ${esc(x.role)}</span>`).join("")}</div>` : ""}
+    ${(r.evidenceRoles || []).length ? `<div><b>${esc(t("report.evImpact"))}</b><br>${r.evidenceRoles.map((x) => `<span class="rol-etiket rol-${esc(x.role)}">${esc(x.id)}: ${esc(x.role)}</span>`).join("")}</div>` : ""}
     ${r.mesajlar.map((m) => `<div class="sonuc-kutu kotu">${esc(m)}</div>`).join("")}
     <div class="sonuc-kutu">⚖️ ${esc(r.guvenNotu)}</div>
-    <h3>Perde Arkası: Gerçekte Ne Oldu?</h3><p class="ozet">${esc(r.aciklama)}</p>
-    <h3>Olay Kronolojisi</h3>
+    <h3>${esc(t("report.behindScenes"))}</h3><p class="ozet">${esc(r.aciklama)}</p>
+    <h3>${esc(t("report.chronology"))}</h3>
     <ol class="zaman">${r.zaman.map((x) => `<li><time>${esc(x.t)}</time>${esc(x.text)} <span class="tur">${esc((x.evidence || []).join(", "))}</span></li>`).join("")}</ol>
-    <p class="ipucu">Senin raporun: ${esc(adlar[r.secim.suspectId] || "—")} · ${esc((c.causes.find((x) => x.id === r.secim.causeId) || {}).label || "—")} · belgeler: ${esc(r.secim.evidenceIds.join(", ") || "yok")}</p>
+    <p class="ipucu">${esc(t("report.yourReport"))} ${esc(adlar[r.secim.suspectId] || "—")} · ${esc((c.causes.find((x) => x.id === r.secim.causeId) || {}).label || "—")} · ${esc(r.secim.evidenceIds.join(", ") || "—")}</p>
     <div class="satir">
       <button class="dugme" id="b-tekrar" type="button">${esc(t("report.retry"))}</button>
       <button class="dugme ikincil kucuk" id="b-exp-md" type="button">${esc(t("report.exportMd"))}</button>

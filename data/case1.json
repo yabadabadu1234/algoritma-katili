@@ -174,7 +174,7 @@
       "tags": ["yetki", "svc-sync", "mert"]
     },
     {
-      "id": "E11", "type": "mesaj", "title": "Kaan'dan Selin'e sohbet mesajı", "timestamp": "08:50", "locked": true,
+      "id": "E11", "type": "mesaj", "title": "Kaan'dan Selin'e sohbet mesajı", "timestamp": "09:02", "locked": true,
       "source": "Kaan'ın kendi telefonundan gösterdiği mesaj",
       "content": "Selin, ranker 500 veriyor ama benim hotfix'te şemayı değiştirmedim, sadece ağırlıkları düzelttim. O yüzden benden kaynaklı olamaz.",
       "tags": ["mesaj", "kaan", "şema"]
@@ -186,7 +186,7 @@
       "tags": ["mesaj", "selin", "metin"]
     },
     {
-      "id": "E13", "type": "ekran görüntüsü", "title": "İzleme paneli: 08:42'deki uyarı", "timestamp": "08:46", "locked": true,
+      "id": "E13", "type": "ekran görüntüsü", "title": "İzleme paneli: 08:42 uyarısı ve 09:00 çöküşü", "timestamp": "09:05", "locked": true,
       "source": "Deniz'in çıkardığı izleme grafiği",
       "content": "08:00-08:41  hata oranı %0,2\n08:42        UYARI (seviye: bilgi): yapılandırma değişti, schema mismatch\n09:00        hata oranı %100",
       "tags": ["izleme", "uyarı", "08:42"]

@@ -164,7 +164,7 @@
       "tags": ["sso", "tarik"]
     },
     {
-      "id": "F10", "type": "toplantı notu", "title": "Sabah ilk müdahale özeti", "timestamp": "08:30",
+      "id": "F10", "type": "toplantı notu", "title": "Sabah ilk müdahale özeti", "timestamp": "07:45",
       "source": "Bilgi Güvenliği ön notu",
       "content": "Dış IP'nin sisteme kaba kuvvetle girmediği, geçerli bir API anahtarı kullandığı tespit edildi.",
       "tags": ["toplantı", "güvenlik"]
