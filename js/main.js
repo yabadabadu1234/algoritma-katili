@@ -86,16 +86,18 @@ function startTimer() {
     if (!U.game || U.game.state.report) return;
     U.game.state.elapsedSec = (U.game.state.elapsedSec || 0) + 1;
     const rem = Math.max(0, (flags.timerSeconds || 900) - U.game.state.elapsedSec);
-    el.textContent = `⏱️ ${formatDuration(rem)}`;
+    const lbl = U.game.c.client?.deadlineLabel || "Kriz toplantısı";
+    el.textContent = `⏱️ ${lbl}: ${formatDuration(rem)}`;
     el.classList.toggle("zaman-uyari", rem <= 60);
     if (U.game.state.elapsedSec % 5 === 0) kaydet();
     if (rem === 0) {
       clearInterval(timerHandle);
-      tost("⏱️ Süre doldu! Final raporunu sunabilirsin.");
+      tost(`⏱️ ${U.game.c.client?.name || "Müvekkil"}: "Toplantı başladı, elindekilerle raporu sun!"`);
     }
   };
   const rem0 = Math.max(0, (flags.timerSeconds || 900) - (U.game?.state.elapsedSec || 0));
-  el.textContent = `⏱️ ${formatDuration(rem0)}`;
+  const lbl0 = U.game?.c.client?.deadlineLabel || "Kriz toplantısı";
+  el.textContent = `⏱️ ${lbl0}: ${formatDuration(rem0)}`;
   timerHandle = setInterval(tick, 1000);
 }
 
@@ -151,21 +153,15 @@ function cizUst() {
 }
 
 function cizOneriCubugu() {
-  const g = U.game;
-  const p = g.analyzeProgress();
-  let msg;
-  if (g.state.report) msg = `Rapor sunuldu (${g.state.report.puan}/100). Başka bir vaka deneyebilir veya sonucu dışa aktarabilirsin.`;
-  else if (p.discEv < g.c.evidence.length && p.askedQ < 4) msg = `Sıradaki adım: <b>Sorgu odasında</b> şüphelilere sorular sorarak kilitli delilleri aç.`;
-  else if (p.foundDed < 3) msg = `Sıradaki adım: <b>Delil panosunda</b> iki delili birleştirerek en az 3 çıkarım kur (${p.foundDed}/3).`;
-  else msg = `Hazırsın! <b>${p.discEv}</b> delil ve <b>${p.foundDed}</b> çıkarım ile <b>Raporu sunabilirsin</b>.`;
-  $("#oneri-cubugu").innerHTML = `<span>💡 ${msg}</span><a href="editor.html" class="alt" style="color:var(--bilgi)">🛠️ ${esc(t("nav.editor"))}</a>`;
+  const msg = U.game.getClientReaction();
+  $("#oneri-cubugu").innerHTML = `<span>💬 ${esc(msg)}</span><a href="editor.html" class="alt" style="color:var(--bilgi)">🛠️ ${esc(t("nav.editor"))}</a>`;
 }
 
 function cizMiniPano() {
   const el = $("#mini-pano");
   if (!U.slotA && !U.slotB) { el.hidden = true; return; }
   el.hidden = false;
-  el.innerHTML = `<span>🧵 Pano: <b>${esc(U.slotA || "—")}</b> ⟷ <b>${esc(U.slotB || "—")}</b></span>
+  el.innerHTML = `<span>🧵 Masa Teorisi: <b>${esc(U.slotA || "—")}</b> ⟷ <b>${esc(U.slotB || "—")}</b></span>
     <div class="satir">
       ${U.slotA && U.slotB ? `<button class="dugme kucuk" type="button" id="b-mini-bagla">Bağla</button>` : ""}
       <button class="dugme ikincil kucuk" type="button" data-sekme="pano">Panoya git</button>
@@ -173,7 +169,7 @@ function cizMiniPano() {
 }
 
 function cizVaka() {
-  const g = U.game, c = g.c, b = c.brief;
+  const g = U.game, c = g.c, b = c.brief, cl = c.client;
   const diff = DIFFICULTIES[g.state.difficulty] || DIFFICULTIES.dedektif;
   const hintsLeft = Math.max(0, diff.maxHints - g.state.hintsUsed);
 
@@ -181,8 +177,8 @@ function cizVaka() {
     ${U.vakaListesi.map((vc) => {
       const st = stats.solvedCases?.[vc.id];
       return `<button type="button" class="vaka-kart" data-vaka-sec="${esc(vc.id)}" aria-pressed="${vc.id === c.id}">
-        <span><b>${esc(vc.title)}</b><small>${esc(vc.brief?.company || "")} · ~${vc.estimatedMinutes || 10} dk</small></span>
-        <span>${st ? `🏆 ${st.bestScore}/100` : "Yeni"}</span>
+        <span><b>${esc(vc.title)}</b><small>${esc(vc.client?.name || vc.brief?.company || "")} · ~${vc.estimatedMinutes || 10} dk</small></span>
+        <span>${st ? `🤝 %${st.bestScore}` : "Yeni Çağrı"}</span>
       </button>`;
     }).join("")}</div>` : "";
 
@@ -190,18 +186,26 @@ function cizVaka() {
     <h2 id="h-vaka">📁 ${esc(t("case.summary"))}</h2>
     <p class="ipucu">${esc(b.company)} · ${esc(b.date)}</p>
     ${vakaKartlari}
+    <div class="muvekkil-kart">
+      <div class="muv-ust"><span style="font-size:22px" aria-hidden="true">${esc(cl.emoji || "😰")}</span>
+        <div><b>${esc(cl.name)}</b> <small class="ipucu">(${esc(cl.role)})</small></div></div>
+      <div>${esc(cl.openingMessage || b.summary)}</div>
+      ${cl.stakes ? `<div class="muv-kor"><b>Risk:</b> ${esc(cl.stakes)}</div>` : ""}
+      ${cl.initialHunch ? `<div class="muv-kor"><b>İlk Şüphesi:</b> "${esc(cl.initialHunch)}"</div>` : ""}
+      ${cl.blindSpot ? `<div class="muv-kor"><b>Kör Nokta:</b> "${esc(cl.blindSpot)}"</div>` : ""}
+    </div>
     <p class="ozet">${esc(b.summary)}</p>
     <div class="hedef"><b>${esc(t("case.goal"))}</b> ${esc(b.goal)}</div>
     <div class="satir" style="margin-top:10px">
-      <label for="v-zorluk" class="ipucu" style="margin:0">Zorluk:</label>
+      <label for="v-zorluk" class="ipucu" style="margin:0">Soruşturma sıkılığı:</label>
       <select id="v-zorluk" style="width:auto;min-height:38px">
         ${Object.values(DIFFICULTIES).map((d) => `<option value="${d.id}" ${g.state.difficulty === d.id ? "selected" : ""}>${esc(t(d.labelKey))}</option>`).join("")}
       </select>
     </div>
-    ${U.lastHint ? `<div class="sonuc-kutu iyi" role="status">💡 ${esc(U.lastHint)}</div>` : ""}
+    ${U.lastHint ? `<div class="sonuc-kutu iyi" role="status">💬 ${esc(U.lastHint)}</div>` : ""}
     <div class="satir" style="margin-top:12px">
       <button class="dugme" id="b-rapor" type="button">${esc(t("case.submit"))}</button>
-      ${flags.hints ? `<button class="dugme ikincil" id="b-ipucu" type="button" ${hintsLeft <= 0 ? "disabled" : ""}>💡 ${esc(t("case.hint", { left: hintsLeft }))}</button>` : ""}
+      ${flags.hints ? `<button class="dugme ikincil" id="b-ipucu" type="button" ${hintsLeft <= 0 ? "disabled" : ""}>💬 ${esc(t("case.hint", { left: hintsLeft }))}</button>` : ""}
       <button class="dugme ikincil" id="b-sifirla" type="button">${esc(t("case.reset"))}</button>
     </div>`;
 }
@@ -228,28 +232,29 @@ function cizSorgu() {
 
   $("#p-sorgu").innerHTML = `
     <h2 id="h-sorgu">🕵️ ${esc(t("interrogate.title"))}</h2>
-    <p class="ipucu">Bir şüpheli seç, ona soru sor. Cevaplar yeni deliller açabilir.</p>
+    <p class="ipucu">Dışarıdan çağrılan araştırmacı olarak ekip üyeleriyle görüş. Bazı belgeler ancak doğru soruyla masaya gelir.</p>
     <div class="supheliler">${sup}</div>
     <div class="profil">
       <b>${esc(s.name)}</b> · ${esc(s.role)}<br>${esc(s.profile)}<br>
       ${(s.traits || []).map((tr) => `<span class="etiket">${esc(tr)}</span>`).join("")}
       <div class="satir" style="margin-top:8px">
-        <span class="ipucu" style="margin:0">İşaret:</span>
-        ${["", "⚠️", "✓", "❓"].map((mk) => `<button type="button" class="dugme ikincil kucuk" data-isaret="${esc(s.id)}:${esc(mk)}" style="min-height:34px;padding:2px 8px">${mk || "Temiz"}</button>`).join("")}
+        <span class="ipucu" style="margin:0">Not işareti:</span>
+        ${[["", "Temiz"], ["⚠️", "Baş Şüpheli"], ["❓", "İzle"], ["✓", "Elendi"]].map(([mk, lbl]) => `<button type="button" class="dugme ikincil kucuk" data-isaret="${esc(s.id)}:${esc(mk)}" style="min-height:34px;padding:2px 8px">${mk ? mk + " " : ""}${lbl}</button>`).join("")}
       </div>
     </div>
-    ${celiskiler.length ? `<div class="sonuc-kutu kotu">⚡ <b>Yüzleştirme Notu:</b> ${celiskiler.map((x) => esc(x.finding)).join(" ")}</div>` : ""}
+    ${celiskiler.length ? `<div class="sonuc-kutu kotu">⚡ <b>İfade Çelişkisi Yakalandı:</b> ${celiskiler.map((x) => esc(x.finding)).join(" ")}</div>` : ""}
     <div class="ipucu">${esc(t("interrogate.questions", { asked: sorulanSay, total: sorular.length }))}</div>
     <div class="sorular">${sorular.map((d) => {
       const kilitli = !g.canAsk(d.id);
-      const ipucuRozet = diff.showQuestionHint && (d.unlocks || []).length && !g.hasAsked(d.id) ? `<span class="etiket">🔓 Delil açar</span>` : "";
+      const ipucuRozet = diff.showQuestionHint && (d.unlocks || []).length && !g.hasAsked(d.id) ? `<span class="etiket">🔓 Belge saklıyor olabilir</span>` : "";
       return `<button class="soru ${g.hasAsked(d.id) ? "sorulmus" : ""} ${kilitli ? "kilitli-soru" : ""}" type="button" data-soru="${esc(d.id)}" ${U.yaziyor || kilitli ? "disabled" : ""}>
-        <span>${kilitli ? `🔒 (${(d.requires || []).join(", ")} gerekli) ` : ""}${esc(d.question)}</span>${ipucuRozet}
+        <span>${kilitli ? `🔒 (Önce ${(d.requires || []).join(", ")} belgesini gör) ` : ""}${esc(d.question)}</span>${ipucuRozet}
       </button>`;
     }).join("")}</div>
-    <div class="konusma" id="konusma" aria-live="polite">${konusma.map((d) => `
-      <div class="balon ben"><span class="kim">Sen</span>${esc(d.question)}</div>
-      ${U.bekleyen === d.id ? "" : `<div class="balon o"><span class="kim">${esc(s.name)}</span>${esc(g.state.shown[d.id] || d.answer)}</div>`}`).join("")}
+    <div class="konusma" id="konusma" aria-live="polite">${konusma.length ? konusma.map((d) => `
+      <div class="balon ben"><span class="kim">Dedektif (Sen)</span>${esc(d.question)}</div>
+      ${U.bekleyen === d.id ? "" : `<div class="balon o"><span class="kim">${esc(s.name)}</span>${esc(g.state.shown[d.id] || d.answer)}</div>`}`).join("")
+      : `<div class="ipucu">Görüşme kaydı henüz boş. Yukarıdan bir soru seç.</div>`}
       ${U.yaziyor === s.id ? `<div class="balon o yaziyor">${esc(t("interrogate.thinking", { name: s.name }))}</div>` : ""}
       ${U.aiNotu ? `<div class="ipucu">ℹ️ ${esc(U.aiNotu)}</div>` : ""}</div>`;
   const k = $("#konusma"); if (k) k.scrollTop = k.scrollHeight;
@@ -413,17 +418,22 @@ function bagla() {
 }
 
 function raporAc() {
-  const g = U.game, c = g.c; const d = $("#d-sonuc");
+  const g = U.game, c = g.c, cl = c.client; const d = $("#d-sonuc");
   const r = g.state.report;
   if (r) { sonucGoster(r); return; }
   d.innerHTML = `<form class="d-ic" method="dialog" id="f-rapor">
     <div class="d-ust"><h2 id="h-sonuc">⚖️ ${esc(t("report.title"))}</h2><button class="dugme ikincil kucuk" value="kapat" type="submit">Kapat</button></div>
-    ${g.deductions().length < 3 ? `<p class="uyari">⚠️ Yalnızca ${g.deductions().length} çıkarım kurdun. Delil sunmadan yapılan tahmin tam puan kazandırmaz.</p>` : ""}
-    <fieldset><legend>1) Kim sorumlu?</legend>${c.suspects.map((s) => `<label class="secenek"><input type="radio" name="kisi" value="${esc(s.id)}" required><span><b>${esc(s.name)}</b> · ${esc(s.role)}</span></label>`).join("")}</fieldset>
-    <fieldset><legend>2) Olayın nedeni nedir?</legend>${c.causes.map((x) => `<label class="secenek"><input type="radio" name="neden" value="${esc(x.id)}" required><span><b>${esc(x.label)}</b><br><small class="ipucu">${esc(x.hint || "")}</small></span></label>`).join("")}</fieldset>
-    <fieldset><legend>3) Dayandığın kanıtlar (bulduğun delillerden seç)</legend>${g.visibleEvidence().map((e) => `<label class="secenek"><input type="checkbox" name="kanit" value="${esc(e.id)}"><span><b>${esc(e.id)}</b> · ${esc(e.title)} <small class="ipucu">(${esc(e.type)} · ${esc(e.timestamp)})</small></span></label>`).join("")}</fieldset>
-    <fieldset><legend>4) Güven düzeyin</legend>${["düşük", "orta", "yüksek"].map((k) => `<label class="secenek"><input type="radio" name="guven" value="${k}" ${k === "orta" ? "checked" : ""}><span>${k[0].toUpperCase() + k.slice(1)}</span></label>`).join("")}</fieldset>
-    <button class="dugme" type="submit" value="sun">Raporu sun</button></form>`;
+    <p class="ipucu">Sayın <b>${esc(cl.name)}</b>, yaptığım bağımsız inceleme sonucunda bulgularımı aşağıda sunuyorum.</p>
+    ${g.deductions().length < 3 ? `<p class="uyari">⚠️ Panoda yalnızca ${g.deductions().length} bağlantı kurdun. Müvekkilin yönetim önüne çıkabilmesi için kanıt zincirini en az 3 bağlantıyla kurman gerekir.</p>` : ""}
+    <fieldset><legend>1) Olaydan sorumlu gördüğüm kişi</legend>${c.suspects.map((s) => `<label class="secenek"><input type="radio" name="kisi" value="${esc(s.id)}" required><span><b>${esc(s.name)}</b> · ${esc(s.role)}</span></label>`).join("")}</fieldset>
+    <fieldset><legend>2) Olayın gerçek nedeni</legend>${c.causes.map((x) => `<label class="secenek"><input type="radio" name="neden" value="${esc(x.id)}" required><span><b>${esc(x.label)}</b><br><small class="ipucu">${esc(x.hint || "")}</small></span></label>`).join("")}</fieldset>
+    <fieldset><legend>3) Masaya koyduğun kanıt belgeleri</legend>${g.visibleEvidence().map((e) => `<label class="secenek"><input type="checkbox" name="kanit" value="${esc(e.id)}"><span><b>${esc(e.id)}</b> · ${esc(e.title)} <small class="ipucu">(${esc(e.type)} · ${esc(e.timestamp)})</small></span></label>`).join("")}</fieldset>
+    <fieldset><legend>4) Müvekkile vereceğin güvence</legend>${[
+      ["düşük", "Ön bulgu — ek inceleme gerekebilir"],
+      ["orta", "Güçlü kanaat — işlem başlatılabilir"],
+      ["yüksek", "Kesin kanıt — kurul ve hukuk önüne çıkılabilir"],
+    ].map(([k, lbl]) => `<label class="secenek"><input type="radio" name="guven" value="${k}" ${k === "orta" ? "checked" : ""}><span>${lbl}</span></label>`).join("")}</fieldset>
+    <button class="dugme" type="submit" value="sun">Raporu Müvekkile Teslim Et</button></form>`;
   openDialog(d);
   $("#f-rapor").addEventListener("submit", (ev) => {
     if (ev.submitter && ev.submitter.value === "kapat") return;
@@ -452,21 +462,25 @@ function sonucGoster(r) {
   const bd = r.breakdown || {};
   d.innerHTML = `<div class="d-ic">
     <div class="d-ust"><h2 id="h-sonuc">📋 ${esc(t("report.resultTitle"))}</h2><form method="dialog"><button class="dugme ikincil kucuk">Kapat</button></form></div>
-    <div><div class="puan">${r.puan}<small style="font-size:18px;color:var(--soluk)"> / 100</small></div><b>${esc(r.karar)}</b></div>
-    <div class="dagilim">
-      <div>Sorumlu<b>${r.kisi ? "✓ +" + (bd.culprit ?? 30) : "✗ 0"}</b></div>
-      <div>Neden<b>${r.neden ? "✓ +" + (bd.cause ?? 20) : "✗ 0"}</b></div>
-      <div>Zorunlu kanıt<b>${r.kapsam}/${r.gerekliSayisi} (+${bd.required ?? 0})</b></div>
-      <div>Destek / Çıkarım<b>+${(bd.support ?? 0) + (bd.deductions ?? 0)}</b></div>
-      <div>Tuzak / İpucu<b>${(bd.decoyPenalty ?? 0) + (bd.hintPenalty ?? 0)}</b></div>
+    <div class="muvekkil-tepki">${esc(r.clientReaction || "")}</div>
+    <div class="satir" style="justify-content:space-between">
+      <div><b>${esc(r.karar)}</b></div>
+      <div class="puan" style="font-size:2rem">%${r.puan}<small style="font-size:14px;color:var(--soluk)"> Dosya Sağlamlığı</small></div>
     </div>
-    ${(r.evidenceRoles || []).length ? `<div><b>Sunulan Kanıtların Rolü:</b><br>${r.evidenceRoles.map((x) => `<span class="rol-etiket rol-${esc(x.role)}">${esc(x.id)}: ${esc(x.role)}</span>`).join("")}</div>` : ""}
+    <div class="dagilim">
+      <div>Sorumlu<b>${r.kisi ? "✓ Doğrulandı" : "✗ Örtüşmüyor"}</b></div>
+      <div>Kök Neden<b>${r.neden ? "✓ Doğrulandı" : "✗ Örtüşmüyor"}</b></div>
+      <div>Ana Kanıtlar<b>${r.kapsam}/${r.gerekliSayisi}</b></div>
+      <div>Destek / Bağ<b>${r.destekSayisi} / ${r.cikarim}</b></div>
+      <div>İlgisiz İz / Danışma<b>${r.tuzakSayisi} / ${r.hintsUsed || 0}</b></div>
+    </div>
+    ${(r.evidenceRoles || []).length ? `<div><b>Masaya Koyduğun Belgelerin Etkisi:</b><br>${r.evidenceRoles.map((x) => `<span class="rol-etiket rol-${esc(x.role)}">${esc(x.id)}: ${esc(x.role)}</span>`).join("")}</div>` : ""}
     ${r.mesajlar.map((m) => `<div class="sonuc-kutu kotu">${esc(m)}</div>`).join("")}
-    <div class="sonuc-kutu">🎚️ ${esc(r.guvenNotu)}</div>
-    <h3>Gerçekte ne oldu?</h3><p class="ozet">${esc(r.aciklama)}</p>
-    <h3>Olayın zaman çizelgesi</h3>
+    <div class="sonuc-kutu">⚖️ ${esc(r.guvenNotu)}</div>
+    <h3>Perde Arkası: Gerçekte Ne Oldu?</h3><p class="ozet">${esc(r.aciklama)}</p>
+    <h3>Olay Kronolojisi</h3>
     <ol class="zaman">${r.zaman.map((x) => `<li><time>${esc(x.t)}</time>${esc(x.text)} <span class="tur">${esc((x.evidence || []).join(", "))}</span></li>`).join("")}</ol>
-    <p class="ipucu">Senin seçimin: ${esc(adlar[r.secim.suspectId] || "—")} · ${esc((c.causes.find((x) => x.id === r.secim.causeId) || {}).label || "—")} · kanıt: ${esc(r.secim.evidenceIds.join(", ") || "yok")}</p>
+    <p class="ipucu">Senin raporun: ${esc(adlar[r.secim.suspectId] || "—")} · ${esc((c.causes.find((x) => x.id === r.secim.causeId) || {}).label || "—")} · belgeler: ${esc(r.secim.evidenceIds.join(", ") || "yok")}</p>
     <div class="satir">
       <button class="dugme" id="b-tekrar" type="button">${esc(t("report.retry"))}</button>
       <button class="dugme ikincil kucuk" id="b-exp-md" type="button">${esc(t("report.exportMd"))}</button>
@@ -625,14 +639,15 @@ function ayarAc() {
 
 function rehberAc() {
   const d = $("#d-rehber");
-  d.innerHTML = `<div class="d-ic"><div class="d-ust"><h2 id="h-rehber">🔎 Nasıl oynanır?</h2><form method="dialog"><button class="dugme ikincil kucuk">Kapat</button></form></div>
-    <p><b>Sen bir dedektifsin.</b> Olay saatinde sistemde izler ve dört şüpheli var. İlk bakışta suçlu görünen kişi gerçek sorumlu olmayabilir.</p>
-    <ol><li><b>Arşivi oku.</b> Log, e-posta ve ekran görüntülerindeki saatlere dikkat et.</li>
-      <li><b>Sorgula.</b> Her şüpheliye sorular sor. Doğru soru gizli bir delili açar (🔓).</li>
-      <li><b>Bağla.</b> İki delili panodaki A ve B yuvalarına koy. İlişki ya da çelişki çıkarım olarak kaydedilir.</li>
-      <li><b>Raporu sun.</b> Sorumluyu, nedeni, dayandığın kanıtları ve güven düzeyini seç.</li></ol>
-    <label class="secenek"><input type="checkbox" id="r-tekrar" ${depo.read("ak.rehberGorulduu", false) ? "checked" : ""}><span>Bir daha otomatik gösterme</span></label>
-    <button class="dugme" id="b-basla" type="button">Anladım, başlayalım</button></div>`;
+  const cl = U.game?.c.client;
+  d.innerHTML = `<div class="d-ic"><div class="d-ust"><h2 id="h-rehber">🔎 Müvekkil Görüşmesi ve Görev Brifingi</h2><form method="dialog"><button class="dugme ikincil kucuk">Kapat</button></form></div>
+    <p><b>Sen dışarıdan çağrılan bağımsız bir dedektifsin.</b> ${cl ? `<b>${esc(cl.name)}</b> (${esc(cl.role)})` : "Müvekkilin"} teknik kayıtlardan anlamıyor, ekibi birbirini suçluyor ve toplantı saati yaklaşıyor. Senden gerçeği kanıtıyla bulmanı bekliyor.</p>
+    <ol><li><b>Belgeleri tara.</b> Masana bırakılan log, e-posta ve ekran görüntülerindeki saatlere bak.</li>
+      <li><b>Ekiple görüş.</b> Çalışanlara sorular sor; bazıları sakladığı belgeleri ancak doğru soruda çıkarır (🔓).</li>
+      <li><b>Panoda birleştir.</b> İki belgeyi yan yana koyup aralarındaki bağı ya da ifade çelişkisini dosyaya işle.</li>
+      <li><b>Müvekkile rapor ver.</b> Sorumluyu, kök nedeni ve masaya koyduğun belgeleri sun. Müvekkilin kanıtsız iddiayla işlem yapamaz.</li></ol>
+    <label class="secenek"><input type="checkbox" id="r-tekrar" ${depo.read("ak.rehberGorulduu", false) ? "checked" : ""}><span>Bu brifingi bir daha otomatik gösterme</span></label>
+    <button class="dugme" id="b-basla" type="button">Dosyayı İncelemeye Başla</button></div>`;
   openDialog(d);
   $("#b-basla").addEventListener("click", () => { depo.write("ak.rehberGorulduu", $("#r-tekrar").checked || !depo.read("ak.rehberIlk", false)); depo.write("ak.rehberIlk", true); d.close(); });
 }

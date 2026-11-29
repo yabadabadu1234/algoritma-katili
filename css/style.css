@@ -62,6 +62,10 @@ body{height:100dvh;display:flex;flex-direction:column;padding-bottom:0}
 .mini-pano{display:none}
 
 .ozet{font-size:.9375rem}
+.muvekkil-kart{background:var(--yuzey2);border:1px solid var(--cizgi);border-inline-start:4px solid var(--bilgi);border-radius:10px;padding:10px 12px;margin:10px 0;font-size:.875rem}
+.muvekkil-kart .muv-ust{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.muvekkil-kart .muv-kor{color:var(--soluk);font-size:.8125rem;margin-top:4px}
+.muvekkil-tepki{background:var(--vurgu-koyu);border:1px solid var(--vurgu);border-radius:10px;padding:12px 14px;font-size:.9375rem;line-height:1.5}
 .hedef{margin-top:10px;padding:10px 12px;border-inline-start:4px solid var(--vurgu);background:var(--vurgu-koyu);border-radius:6px;font-size:.875rem}
 .satir{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 

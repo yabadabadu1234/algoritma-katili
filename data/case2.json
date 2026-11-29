@@ -3,24 +3,51 @@
   "lang": "tr",
   "id": "gece-sizintisi",
   "title": "Vaka 2: Gece Yarısı Veri Sızıntısı",
-  "difficultyHint": "orta",
+  "difficultyHint": "standart",
   "estimatedMinutes": 12,
+  "client": {
+    "name": "Nihal Öztürk",
+    "role": "Marmara Finans Operasyon Direktörü",
+    "emoji": "😟",
+    "stakes": "40 bin müşterinin verisi dışarı çıktı. KVKK ve BDDK bildirim süresi daralıyor; çağrı merkezimiz kilitlenmiş durumda.",
+    "deadlineLabel": "KVKK kurul toplantısı",
+    "blindSpot": "Ben operasyon ve müşteri tarafını yönetiyorum; IAM anahtarları, CIDR blokları veya VPN loglarından teknik olarak anlamam.",
+    "initialHunch": "Gece 01:50'de stajyer Can'ın VPN açtığını duydum; ya o yanlış bir şey yaptı ya da dışarıdan profesyonel bir saldırı yedik.",
+    "openingMessage": "Sabah 06:00'dan beri telefonum susmuyor. Bilgi Güvenliği 'dışarıya 40 bin satır çıktı' dedi ama BT ile Uyum ekibi suçu birbirine atıyor. Kurula girmeden önce bunun dış saldırı mı yoksa içerideki bir ihmal mi olduğunu kanıtlarıyla öğrenmem şart.",
+    "reactions": {
+      "early": "Nihal: \"Kurul üyeleri yolda. Müşterilere açıklama yapmadan önce gerçek nedeni bilmem gerekiyor.\"",
+      "unlocked": "Nihal: \"Bana verilmeyen bir kayıt mı buldun? Lütfen bunu diğer belgelerle karşılaştır.\"",
+      "contradiction": "Nihal: \"Birinin gece söyledikleriyle sistem kayıtları uyuşmuyor mu? Kurulda bunu mutlaka sormam gerekecek.\"",
+      "ready": "Nihal: \"Zaman daralıyor; bulguların yeterliyse KVKK öncesi raporu bana sun lütfen.\""
+    },
+    "clientTips": [
+      "Nihal: \"Gece nöbetinde kalan Elif bana sabah çok üzgün bir mesaj attı; alarmı görünce kimseye ulaşamamış, ona sorabilirsin.\"",
+      "Nihal: \"Denetim ekibi için geçici bir erişim istendiğini biliyordum. Tarık'ın bu anahtarı nereye koyduğunu ve iptal edip etmediğini sor.\"",
+      "Nihal: \"Stajyer Can çok korkmuş durumda, sürekli 'ben sadece test ortamındaydım' diyor. Gerçekten nereye bağlandığına bakabilirsin.\""
+    ],
+    "verdictReactions": {
+      "solved": "Nihal: \"Demek kaba kuvvet saldırısı değil, 0.0.0.0/0 ile açılıp açık panoda unutulan ve hiç iptal edilmeyen bir denetim anahtarı... Acı ama net bir gerçek. En azından KVKK'ya ve kurula tam belge zinciriyle çıkabileceğim. Teşekkür ederim.\"",
+      "noEvidence": "Nihal: \"Durum çok ciddi, sadece isim vererek kimseyi suçlayamam. Kurul önünde gösterebileceğim kanıt belgelerini dosyaya eklemelisin.\"",
+      "partialChain": "Nihal: \"Suçlu veya neden doğru görünüyor ama 'anahtar dışarıya nasıl sızdı ve neden açıktı?' sorularını belgeyle yanıtlayamıyorum.\"",
+      "wrong": "Nihal: \"Emin misin? Elimizdeki kayıtlar bununla örtüşmüyor gibi. Yanlış bir birimi suçlarsak asıl açığı kapatamayız.\""
+    }
+  },
   "brief": {
     "company": "Marmara Finans",
-    "date": "Denetim haftası",
-    "summary": "Marmara Finans'ın müşteri analiz veri tabanından gece 02:15'te 40 bin satır dışa aktarıldı. Güvenlik duvarı 02:20'de alarm verdi. O gece nöbetçi veya sisteme bağlı dört kişi vardı. İlk bakışta dışarıdan saldırı ya da stajyerin hatası gibi duruyor; ancak gerçek neden bambaşka bir zincirden geliyor.",
-    "goal": "Erişim kayıtlarını, yedekleme betiklerini ve ifadeleri birleştir; çelişkiyi yakala ve sorumlu ile nedeni kanıtla.",
+    "date": "Denetim sabahı",
+    "summary": "Nihal Öztürk seni sabah 08:00'de acil çağırdı: \"Gece 02:15'te 40 bin müşteri satırı şirket dışına aktarıldı, 02:20'de güvenlik duvarı alarm verdi. Kurul 08:30'da toplanıyor. Kimse sorumluluğu kabul etmiyor; neyin nasıl sızdığını bulmamız lazım.\"",
+    "goal": "Nihal adına erişim kayıtlarını, nöbet yazışmalarını ve ifadeleri karşılaştır; çelişkiyi yakala ve kurula sunulacak raporu hazırla.",
     "fixed": [
-      { "t": "02:15", "text": "Müşteri tablosundan 40.000 satır dışa aktarıldı." },
-      { "t": "02:20", "text": "Güvenlik duvarı (DLP) olağandışı veri çıkışı alarmı üretti." },
-      { "t": "08:30", "text": "Sabah acil denetim toplantısı çağrıldı." }
+      { "t": "02:15", "text": "Nihal'e iletilen ilk rapora göre 40.000 müşteri satırı dışarı aktarıldı." },
+      { "t": "02:20", "text": "Güvenlik duvarı (DLP) olağandışı veri çıkışı alarmı verdi." },
+      { "t": "08:30", "text": "Acil KVKK ve Yönetim Kurulu toplantısı." }
     ]
   },
   "causes": [
-    { "id": "dis-saldiri", "label": "Dış siber saldırı", "hint": "Yetkisiz bir dış IP sisteme sızdı." },
-    { "id": "yanlis-yetki", "label": "Yanlış yetkilendirme ve açık uç", "hint": "Geçici bir erişim veya test anahtarı açık unutuldu." },
-    { "id": "hatali-betik", "label": "Hatalı yedekleme betiği", "hint": "Planlı bir iş yanlış hedefe yazdı." },
-    { "id": "kotu-niyet", "label": "İçeriden kasıtlı sızıntı", "hint": "Ekip içinden biri bilerek veri sattı." }
+    { "id": "dis-saldiri", "label": "Dış siber saldırı (kaba kuvvet)", "hint": "Yetkisiz bir dış IP güvenlik duvarını kırdı." },
+    { "id": "yanlis-yetki", "label": "Açık bırakılan geçici yetki ve anahtar sızıntısı", "hint": "Süresiz ve kısıtsız açılan geçici anahtar açık alanda unutuldu." },
+    { "id": "hatali-betik", "label": "Hatalı yedekleme betiği", "hint": "Gece yedekleme işi yanlışlıkla dışarıya yazdı." },
+    { "id": "kotu-niyet", "label": "İçeriden kasıtlı veri satışı", "hint": "Ekip içinden biri veriyi bilerek dışarı sattı." }
   ],
   "truth": {
     "culpritId": "tarik",
@@ -28,19 +55,19 @@
     "requiredEvidence": ["F2", "F4", "F6", "F8"],
     "supportingEvidence": ["F5", "F9", "F11"],
     "decoyEvidence": ["F7", "F12"],
-    "explanation": "Tarık, 23:40'ta harici denetim firması için geçici bir okuma anahtarı (audit_ro) üretti ancak IP kısıtını 0.0.0.0/0 olarak bıraktı ve 01:00'de kapatmayı unuttu (F2, F8). Üstelik bu anahtarı şifresiz bir paylaşımlı notta bıraktı (F6). Gece 02:15'te dış bir IP bu anahtarla bağlanıp veriyi çekti (F4). Elif'in yedekleme betiği yalnızca dahili depoya yazdı (F7), Can'ın VPN oturumu ise kendi test ortamındaydı (F12).",
+    "explanation": "Tarık, 23:40'ta harici denetim için geçici bir okuma anahtarı (audit_ro) üretti ancak IP kısıtını 0.0.0.0/0, süresini ise 'never' olarak bıraktı (F2). Ardından bu anahtarı herkesin görebildiği paylaşımlı bir wiki panosuna yapıştırdı (F6) ve 01:00'de iptal etmeyi unuttu (F8, F9). Gece 02:15'te dış bir IP bu geçerli anahtarla bağlanıp 40.000 satırı çekti (F4).",
     "timeline": [
-      { "t": "23:10", "text": "Denetim ekibi sabah için örnek rapor talep etti.", "evidence": ["F1"] },
-      { "t": "23:40", "text": "Tarık geçici API anahtarı oluşturdu; IP kısıtını açık bıraktı.", "evidence": ["F2"] },
-      { "t": "00:05", "text": "Anahtar, ekip içi paylaşımlı panoya yapıştırıldı.", "evidence": ["F6"] },
-      { "t": "01:00", "text": "Tarık anahtarı iptal etmeyi unuttu ve vardiyadan çıktı.", "evidence": ["F8"] },
+      { "t": "23:10", "text": "Aylin, 01:00'de kapanacak geçici denetim erişimi talep etti.", "evidence": ["F1"] },
+      { "t": "23:40", "text": "Tarık kısıtsız (0.0.0.0/0) ve süresiz audit_ro anahtarını üretti.", "evidence": ["F2"] },
+      { "t": "00:05", "text": "Anahtar, genel erişimli iç wiki taslağına yapıştırıldı.", "evidence": ["F6"] },
+      { "t": "01:02", "text": "Tarık anahtarı iptal etmeden oturumu kapattı.", "evidence": ["F8", "F9"] },
       { "t": "02:15", "text": "Dış IP adresi audit_ro anahtarıyla 40.000 satır çekti.", "evidence": ["F4"] },
       { "t": "02:20", "text": "DLP alarmı tetiklendi.", "evidence": ["F5"] }
     ],
     "wrongSuspectFeedback": {
-      "elif": "Elif'in 02:00 yedekleme betiği yalnızca şifreli dahili kasaya yazdı (F7). Dışarıya çıkan trafikle ilgisi yoktur.",
-      "can": "Can'ın gece 01:50 VPN bağlantısı yalnızca izole test veritabanına erişti (F12); canlı müşteri tablosuna yetkisi yoktu.",
-      "aylin": "Aylin yalnızca denetim talebini iletti (F1); teknik anahtar üretme yetkisi bulunmuyor."
+      "elif": "Nihal: \"Elif'in yedekleme betiği sadece şifreli dahili kasaya yazmış (F7), dışarıya veri çıkmamış. Alarmı da zaten kendisi yakalayıp Tarık'a ulaşmaya çalışmış.\"",
+      "can": "Nihal: \"Can'ın 01:50 VPN bağlantısı sadece izole test ortamınaymış (F12). Çocuğun canlı müşteri tablosuna yetkisi bile yok.\"",
+      "aylin": "Nihal: \"Aylin sadece saat 01:00'e kadar geçici erişim istemiş (F1). Teknik anahtarı üretme yetkisi onda değil.\""
     }
   },
   "suspects": [
@@ -49,156 +76,156 @@
       "name": "Tarık Yılmaz",
       "role": "Veri Tabanı Yöneticisi",
       "emoji": "🗄️",
-      "profile": "Gece vardiyasında erişim anahtarlarını yöneten kıdemli DBA.",
-      "traits": ["Kendine fazla güvenir", "Kısa yoldan çözer", "Kayıtları sonradan silmez"],
-      "voice": "Rahat, savunmacı ve 'geçiciydi' vurgusu yapar."
+      "profile": "Gece vardiyasında erişim anahtarlarını yöneten kıdemli DBA. Dışarıdan bir araştırmacının işine karışmasından rahatsız.",
+      "traits": ["Kendine aşırı güvenir", "Kısa yoldan çözer", "İhmalini kabul etmez"],
+      "voice": "Rahat, küçümseyici; 'geçici bir işti, kapattım' diyerek geçiştirir."
     },
     {
       "id": "elif",
       "name": "Elif Kaya",
       "role": "Altyapı Mühendisi",
       "emoji": "⚙️",
-      "profile": "Gece yedekleme ve DLP izleme sistemlerinin sorumlusu.",
+      "profile": "Gece yedekleme ve DLP izleme sorumlusu. Sabahki krizden ötürü yorgun ama logları paylaşmaya istekli.",
       "traits": ["Titiz", "Log odaklı", "Sakin"],
-      "voice": "Teknik ve net konuşur."
+      "voice": "Teknik, doğrudan ve kanıt sunmaya hazır."
     },
     {
       "id": "can",
       "name": "Can Arslan",
       "role": "Backend Stajyeri",
       "emoji": "💻",
-      "profile": "Gece geç saatte test ortamında hata ayıklayan stajyer.",
+      "profile": "Gece test ortamında çalıştığı için herkesin şüphelendiği stajyer. Kovulma korkusuyla oldukça gergin.",
       "traits": ["Gergin", "Acemi", "Dürüst"],
-      "voice": "Endişeli ama tüm adımlarını açıklar."
+      "voice": "Endişeli ama her adımını açıkça anlatır."
     },
     {
       "id": "aylin",
       "name": "Aylin Demir",
       "role": "Uyum Uzmanı",
       "emoji": "📋",
-      "profile": "Harici denetim firmasıyla iletişimi yürüten uyum sorumlusu.",
-      "traits": ["Resmî", "Zaman baskısı altında", "Teknik ayrıntıyı devreder"],
-      "voice": "Kurumsal, kısa ve resmî konuşur."
+      "profile": "Denetim firmasıyla yazışmaları yürüten uzman. Kurul öncesi kendi birimini korumaya çalışıyor.",
+      "traits": ["Resmî", "Prosedür odaklı", "Temkinli"],
+      "voice": "Kurumsal, kısa ve mesafeli."
     }
   ],
   "evidence": [
     {
       "id": "F1", "type": "e-posta", "title": "Denetim verisi talebi", "timestamp": "23:10",
-      "source": "Aylin Demir → Tarık Yılmaz",
+      "source": "Nihal'in ilettiği iç yazışma (Aylin → Tarık)",
       "content": "Tarık Bey, yarın 09:00 denetimi için harici denetçiye salt okunur örnek erişim gerekiyor. Gece 01:00'e kadar açık tutup kapatabilirsiniz.",
       "tags": ["e-posta", "denetim", "aylin"]
     },
     {
       "id": "F2", "type": "sistem logu", "title": "API anahtarı oluşturma kaydı", "timestamp": "23:40",
-      "source": "IAM Denetim Logu",
+      "source": "Güvenlik ekibinden alınan IAM Logu",
       "content": "23:40:12 user=tarik action=create_key name=audit_ro\n23:40:12 scope=customers.read cidr=0.0.0.0/0 expires=never",
       "tags": ["iam", "tarik", "anahtar", "yetki"]
     },
     {
       "id": "F3", "type": "mesaj", "title": "Vardiya devir mesajı", "timestamp": "00:55",
-      "source": "Nöbet Sohbeti",
+      "source": "Nöbet sohbeti arşivi",
       "content": "Tarık: Ben çıkıyorum, audit_ro işini hallettim, başka bir şey yok. İyi geceler.",
       "tags": ["mesaj", "tarik", "vardiya"]
     },
     {
       "id": "F4", "type": "sistem logu", "title": "Veri tabanı sorgu ve aktarım logu", "timestamp": "02:15",
-      "source": "PostgreSQL Audit",
+      "source": "PostgreSQL Audit kaydı",
       "content": "02:15:02 key=audit_ro src_ip=185.220.101.44\n02:15:04 COPY customers TO STDOUT (40000 rows, 18.4 MB)",
       "tags": ["db", "sızıntı", "audit_ro", "02:15"]
     },
     {
       "id": "F5", "type": "ekran görüntüsü", "title": "DLP güvenlik duvarı alarmı", "timestamp": "02:20",
-      "source": "DLP Paneli",
+      "source": "Nihal'e sabah gösterilen DLP Paneli",
       "content": "02:20:01 YÜKSEK ALARM: Bilinmeyen dış IP (185.220.101.44) üzerinden 18.4 MB müşteri verisi çıkışı.",
       "tags": ["dlp", "alarm", "02:20"]
     },
     {
       "id": "F6", "type": "mesaj", "title": "Paylaşımlı pano bağlantısı", "timestamp": "00:05", "locked": true,
-      "source": "Herkese açık iç wiki taslağı",
+      "source": "Tarık'ın görüşmede kabul ettiği wiki taslağı",
       "content": "Denetim geçici anahtarı (audit_ro): mfin_live_99482a... (Not: bu sayfa genel test panosuna açık kaldı)",
       "tags": ["anahtar", "pano", "tarik"]
     },
     {
       "id": "F7", "type": "sistem logu", "title": "Gece yedekleme betiği çıktısı", "timestamp": "02:00",
-      "source": "backup-cron.log",
+      "source": "Elif'in teslim ettiği backup-cron.log",
       "content": "02:00:00 runner=elif target=s3://internal-encrypted-vault/backup.enc\n02:02:14 durum=OK (harici ağ çıkışı yok)",
       "tags": ["yedek", "elif", "tuzak"]
     },
     {
       "id": "F8", "type": "ekran görüntüsü", "title": "Sabah aktif anahtarlar listesi", "timestamp": "08:15", "locked": true,
-      "source": "IAM Konsolu",
+      "source": "IAM Konsolu anlık görüntüsü",
       "content": "key: audit_ro | owner: tarik | created: 23:40 | revoked: HAYIR (hâlâ aktif!)",
       "tags": ["iam", "tarik", "yetki"]
     },
     {
       "id": "F9", "type": "sistem logu", "title": "Tarık'ın 01:00 sonrası oturumları", "timestamp": "01:05", "locked": true,
-      "source": "SSO Logu",
+      "source": "SSO Denetim Logu",
       "content": "01:02:10 tarik oturumu kapattı. 01:02-08:00 arası IAM iptal komutu YOK.",
       "tags": ["sso", "tarik"]
     },
     {
-      "id": "F10", "type": "toplantı notu", "title": "Sabah acil durum özeti", "timestamp": "08:30",
-      "source": "Güvenlik Ekibi Notu",
+      "id": "F10", "type": "toplantı notu", "title": "Sabah ilk müdahale özeti", "timestamp": "08:30",
+      "source": "Bilgi Güvenliği ön notu",
       "content": "Dış IP'nin sisteme kaba kuvvetle girmediği, geçerli bir API anahtarı kullandığı tespit edildi.",
       "tags": ["toplantı", "güvenlik"]
     },
     {
       "id": "F11", "type": "mesaj", "title": "Elif'in erken uyarı mesajı", "timestamp": "02:25", "locked": true,
-      "source": "Nöbet Sohbeti",
+      "source": "Elif'in gösterdiği nöbet kanalı mesajı",
       "content": "Elif: Alarm 02:20'de düştü, audit_ro anahtarı 02:15'te dış IP'ye yanıt vermiş. Tarık'a ulaşamıyorum!",
       "tags": ["elif", "alarm", "audit_ro"]
     },
     {
       "id": "F12", "type": "sistem logu", "title": "Can'ın VPN ve test logu", "timestamp": "01:50",
-      "source": "VPN Logu",
+      "source": "VPN Erişim Kaydı",
       "content": "01:50:11 user=can target=sandbox-db-02 (prod erişimi: YOK)",
       "tags": ["can", "vpn", "tuzak"]
     }
   ],
   "dialogues": [
     { "id": "tarik-1", "suspectId": "tarik", "question": "audit_ro anahtarını nasıl oluşturdun?",
-      "answer": "Hızlı olsun diye tüm IP'lere açık bıraktım, zaten gece 01:00'de kapatacaktım.", "unlocks": [] },
-    { "id": "tarik-2", "suspectId": "tarik", "question": "Anahtarı nereye kaydettin?",
-      "answer": "Denetim ekibi görsün diye iç wiki panosuna yapıştırdım ama kimse görmez sanıyordum.", "unlocks": ["F6"] },
+      "answer": "Nihal Hanım da biliyor, denetim acildi. Hızlı olsun diye tüm IP'lere açık bıraktım, zaten gece 01:00'de kapatacaktım.", "unlocks": [] },
+    { "id": "tarik-2", "suspectId": "tarik", "question": "Anahtarı denetçiye iletmek için nereye koydun?",
+      "answer": "İç wiki panosuna yapıştırdım ama şirket içi sanıyordum. Meğer genel test panosuymuş...", "unlocks": ["F6"] },
     { "id": "tarik-3", "suspectId": "tarik", "question": "Saat 01:00'de anahtarı iptal ettin mi?",
-      "answer": "İptal ettim diye hatırlıyorum... ama IAM konsoluna sabah bakmadım.", "unlocks": ["F8"] },
-    { "id": "tarik-4", "suspectId": "tarik", "question": "01:00'den sonra sisteme tekrar girdin mi?",
-      "answer": "Hayır, 01:02'de kapattım ve uyudum. SSO kayıtlarında görünür.", "unlocks": ["F9"], "requires": ["F8"] },
+      "answer": "İptal ettim diye hatırlıyorum... Ama sabahki konsola hiç bakmadım, buyurun kendiniz bakın.", "unlocks": ["F8"] },
+    { "id": "tarik-4", "suspectId": "tarik", "question": "Konsolda hâlâ aktif görünüyor; 01:00'den sonra sisteme girdin mi?",
+      "answer": "Hayır, 01:02'de kapattım ve uyudum. SSO kayıtlarında da görünür zaten, ben iptal ettiğimi sanıyordum.", "unlocks": ["F9"], "requires": ["F8"] },
     { "id": "elif-1", "suspectId": "elif", "question": "02:00'deki yedekleme işi dışarıya veri gönderir mi?",
-      "answer": "Asla. Yedekler yalnızca şifreli dahili kasaya gider, internet çıkışı kapalıdır.", "unlocks": [] },
+      "answer": "Kesinlikle hayır. Yedekler yalnızca şifreli dahili kasaya gider, dış ağ çıkışı tamamen kapalıdır.", "unlocks": [] },
     { "id": "elif-2", "suspectId": "elif", "question": "DLP alarmını görünce ne yaptın?",
-      "answer": "02:25'te nöbet kanalına yazdım ve Tarık'ı aradım ama ulaşamadım.", "unlocks": ["F11"] },
-    { "id": "elif-3", "suspectId": "elif", "question": "Saldırgan güvenlik duvarını nasıl aştı?",
-      "answer": "Aşmadı, geçerli bir API anahtarı ve 0.0.0.0/0 izniyle kapıdan girdi.", "unlocks": [] },
+      "answer": "02:25'te nöbet kanalına yazdım ve Tarık'ı defalarca aradım ama ulaşamadım. Mesaj duruyor.", "unlocks": ["F11"] },
+    { "id": "elif-3", "suspectId": "elif", "question": "Sence dış IP güvenlik duvarını nasıl aştı?",
+      "answer": "Aşmadı ki; geçerli bir API anahtarı ve 0.0.0.0/0 izniyle doğrudan kapıdan girdi.", "unlocks": [] },
     { "id": "can-1", "suspectId": "can", "question": "Gece 01:50'de neden VPN açtın?",
-      "answer": "Test ortamındaki bir ödeme hatasını inceliyordum. Canlı müşteri tablosuna yetkim yok.", "unlocks": [] },
-    { "id": "can-2", "suspectId": "can", "question": "İç wiki panosunu gördün mü?",
-      "answer": "Evet, 00:10 gibi orada bir anahtar gördüm ama test içindir diye dokunmadım.", "unlocks": [] },
-    { "id": "can-3", "suspectId": "can", "question": "02:15'te ne yapıyordun?",
+      "answer": "Lütfen Nihal Hanım'a söyleyin, sadece test ortamındaki bir ödeme hatasına bakıyordum. Canlı müşteri tablosuna yetkim yok.", "unlocks": [] },
+    { "id": "can-2", "suspectId": "can", "question": "İç wiki panosunda bir anahtar gördün mü?",
+      "answer": "Evet, 00:10 gibi orada bir anahtar vardı ama benim işim değildi, dokunmadım.", "unlocks": [] },
+    { "id": "can-3", "suspectId": "can", "question": "02:15'te neredeydin?",
       "answer": "Bilgisayarı 02:05'te kapatmıştım, VPN kaydım da bunu doğrular.", "unlocks": [] },
-    { "id": "aylin-1", "suspectId": "aylin", "question": "Denetim ekibi anahtarı kullandı mı?",
-      "answer": "Hayır, denetim ekibinin toplantısı sabah 09:00'daydı; gece bağlanmadılar.", "unlocks": [] },
-    { "id": "aylin-2", "suspectId": "aylin", "question": "Tarık'tan ne istemiştin?",
-      "answer": "Yalnızca 01:00'e kadar geçici salt okunur erişim açmasını ve sonra kapatmasını istedim.", "unlocks": [] },
-    { "id": "aylin-3", "suspectId": "aylin", "question": "Anahtarı dışarıya kim sızdırmış olabilir?",
-      "answer": "Teknik paneli ben görmüyorum, ama anahtar açık bir sayfada unutulduysa oradan alınmış olabilir.", "unlocks": [] }
+    { "id": "aylin-1", "suspectId": "aylin", "question": "Harici denetim ekibi gece anahtarı kullandı mı?",
+      "answer": "Hayır, denetim toplantımız sabah 09:00'daydı; gece kimse bağlanmadı.", "unlocks": [] },
+    { "id": "aylin-2", "suspectId": "aylin", "question": "Tarık'tan tam olarak ne istemiştin?",
+      "answer": "E-postamda açıkça yazdım: yalnızca 01:00'e kadar geçici salt okunur erişim açmasını ve sonra kapatmasını istedim.", "unlocks": [] },
+    { "id": "aylin-3", "suspectId": "aylin", "question": "Anahtar dışarıya nasıl çıkmış olabilir?",
+      "answer": "Teknik panelleri bilmem ama anahtar açık bir sayfaya yazıldıysa oradan alınmış olabilir.", "unlocks": [] }
   ],
   "deductions": [
     { "id": "FD1", "evidenceIds": ["F2", "F4"], "kind": "ilişki",
-      "finding": "Tarık'ın 23:40'ta 0.0.0.0/0 ile açtığı audit_ro anahtarı (F2), 02:15'te dış IP tarafından kullanıldı (F4)." },
+      "finding": "Kapı açık bırakılmış: Tarık'ın 23:40'ta 0.0.0.0/0 ile açtığı audit_ro anahtarı (F2), 02:15'te dış IP tarafından kullanılmış (F4)." },
     { "id": "FD2", "evidenceIds": ["F2", "F8"], "kind": "ilişki",
-      "finding": "Anahtar süresiz (expires=never) üretilmişti (F2) ve sabah 08:15'te hâlâ iptal edilmemişti (F8)." },
+      "finding": "Süresiz anahtar: Anahtar expires=never ile üretilmiş (F2) ve sabah 08:15'te hâlâ iptal edilmemiş (F8)." },
     { "id": "FD3", "evidenceIds": ["F8", "F9"], "kind": "çelişki",
-      "finding": "Tarık 'iptal ettim diye hatırlıyorum' dese de sabah konsolda aktif (F8) ve 01:02'den sonra iptal komutu yok (F9)." },
+      "finding": "Tarık ile çelişki: 'İptal ettim diye hatırlıyorum' dese de sabah konsolda aktif (F8) ve 01:02'den sonra iptal komutu yok (F9)." },
     { "id": "FD4", "evidenceIds": ["F4", "F6"], "kind": "ilişki",
-      "finding": "Paylaşımlı panoda açık bırakılan anahtar (F6), dış IP'nin geçerli kimlikle veri çekmesine yol açtı (F4)." },
+      "finding": "Sızıntı yolu: Paylaşımlı panoda açık bırakılan anahtar (F6), dış IP'nin geçerli kimlikle veri çekmesine yol açmış (F4)." },
     { "id": "FD5", "evidenceIds": ["F4", "F5"], "kind": "ilişki",
-      "finding": "02:15'teki 18.4 MB aktarım (F4), 02:20 DLP alarmıyla birebir örtüşür (F5)." },
+      "finding": "Alarm eşleşmesi: 02:15'teki 18.4 MB aktarım (F4), 02:20 DLP alarmıyla birebir örtüşüyor (F5)." },
     { "id": "FD6", "evidenceIds": ["F1", "F2"], "kind": "çelişki",
-      "finding": "Aylin 01:00'de kapanacak geçici erişim istedi (F1); Tarık süresiz ve kısıtsız anahtar açtı (F2)." },
+      "finding": "Talep-uygulama çelişkisi: Aylin 01:00'de kapanacak geçici erişim istedi (F1); Tarık süresiz ve kısıtsız anahtar açtı (F2)." },
     { "id": "FD7", "evidenceIds": ["F5", "F11"], "kind": "ilişki",
-      "finding": "DLP alarmından 5 dakika sonra Elif durumu tespit edip Tarık'a ulaşmaya çalıştı (F11)." },
+      "finding": "Nöbet tepkisi: DLP alarmından 5 dakika sonra Elif durumu tespit edip Tarık'a ulaşmaya çalışmış (F11)." },
     { "id": "FD8", "evidenceIds": ["F4", "F10"], "kind": "ilişki",
-      "finding": "Güvenlik ekibi kaba kuvvet olmadığını doğruladı (F10); sorun açık kalan audit_ro anahtarıdır (F4)." }
+      "finding": "Dış saldırı elendi: Güvenlik ekibi kaba kuvvet olmadığını doğruladı (F10); sızıntı açık kalan audit_ro anahtarından (F4)." }
   ]
 }

@@ -76,8 +76,9 @@ ok("tam kanıtla doğru çözüm: 90+ puan ve ayrıntılı breakdown", () => {
   ["mert-2", "kaan-3", "mert-3", "selin-2"].forEach((i) => g.ask(i));
   [["E3", "E5"], ["E5", "E6"], ["E2", "E3"], ["E4", "E10"], ["E2", "E11"]].forEach(([a, b]) => assert.equal(g.link(a, b).status, "bulundu"));
   const r = g.submit({ suspectId: "kaan", causeId: "hatali-surum", evidenceIds: ["E2", "E3", "E5", "E6", "E10", "E11"], confidence: "yüksek" });
-  assert.equal(r.karar, "Kanıtla çözüldü");
+  assert.equal(r.karar, "Dosya Kanıtla Kapandı");
   assert.ok(r.puan >= 90, "puan " + r.puan);
+  assert.ok(r.clientReaction && r.clientReaction.includes("Emre"));
   assert.equal(r.breakdown.culprit, 30);
   assert.equal(r.breakdown.cause, 20);
   assert.ok(r.evidenceRoles.some((x) => x.id === "E2" && x.role === "zorunlu"));
@@ -93,12 +94,12 @@ ok("çelişki çıkarımı şüpheli bazında tespit edilir", () => {
 
 ok("delilsiz rastgele doğru tahmin tam puan alamaz (tavan 40)", () => {
   const r = new Game(c).submit({ suspectId: "kaan", causeId: "hatali-surum", evidenceIds: [], confidence: "yüksek" });
-  assert.ok(r.puan <= 40); assert.equal(r.karar, "Doğru tahmin, kanıt yetersiz"); assert.match(r.guvenNotu, /Aşırı güven/);
+  assert.ok(r.puan <= 40); assert.equal(r.karar, "Dayanaksız İddia"); assert.match(r.guvenNotu, /Riskli güvence/);
 });
 
 ok("yanlış şüpheli: gerekçeli geri bildirim verilir", () => {
   const r = new Game(c).submit({ suspectId: "mert", causeId: "kotu-niyet", evidenceIds: ["E4"], confidence: "orta" });
-  assert.equal(r.karar, "Yanlış sonuç"); assert.match(r.mesajlar.join(" "), /KAPATMAYA/);
+  assert.equal(r.karar, "Yanlış Tespit"); assert.match(r.mesajlar.join(" "), /KAPATMAYA/);
 });
 
 ok("ilgisiz (tuzak) delil sunmak puan düşürür", () => {
@@ -196,7 +197,7 @@ ok("i18n sözlükleri (tr ve en) tam eşleşir ve biçimlendirme çalışır", (
   assert.deepEqual(trKeys, enKeys);
   setLang("en");
   assert.equal(getLang(), "en");
-  assert.equal(t("case.hint", { left: 2 }), "Get hint (2 left)");
+  assert.equal(t("case.hint", { left: 2 }), "Consult Client (2 left)");
   setLang("tr");
   assert.equal(formatDuration(65), "01:05");
 });
@@ -207,16 +208,32 @@ ok("Vaka 2 ve Vaka 3 baştan sona kanıtla çözülebilir (90+ puan)", () => {
   g2.ask("tarik-2"); g2.ask("tarik-3"); g2.ask("tarik-4"); g2.ask("elif-2");
   [["F2", "F4"], ["F2", "F8"], ["F8", "F9"], ["F4", "F6"], ["F4", "F5"]].forEach(([a, b]) => assert.equal(g2.link(a, b).status, "bulundu"));
   const r2 = g2.submit({ suspectId: "tarik", causeId: "yanlis-yetki", evidenceIds: ["F2", "F4", "F6", "F8", "F5"], confidence: "yüksek" });
-  assert.equal(r2.karar, "Kanıtla çözüldü");
+  assert.equal(r2.karar, "Dosya Kanıtla Kapandı");
   assert.ok(r2.puan >= 95, "Vaka 2 puan: " + r2.puan);
+  assert.ok(r2.clientReaction && r2.clientReaction.includes("Nihal"));
 
   // Vaka 3
   const g3 = new Game(c3);
   g3.ask("defne-1"); g3.ask("defne-2"); g3.ask("kerem-2"); g3.ask("zeynep-1");
   [["M2", "M4"], ["M2", "M9"], ["M4", "M6"], ["M1", "M2"], ["M3", "M9"]].forEach(([a, b]) => assert.equal(g3.link(a, b).status, "bulundu"));
   const r3 = g3.submit({ suspectId: "kerem", causeId: "veri-hatasi", evidenceIds: ["M2", "M4", "M6", "M9", "M5"], confidence: "yüksek" });
-  assert.equal(r3.karar, "Kanıtla çözüldü");
+  assert.equal(r3.karar, "Dosya Kanıtla Kapandı");
   assert.ok(r3.puan >= 95, "Vaka 3 puan: " + r3.puan);
+  assert.ok(r3.clientReaction && r3.clientReaction.includes("Murat"));
+});
+
+ok("tüm vakalarda müvekkil (client) verisi ve çözümü açık etmeyen ipuçları bulunur", () => {
+  for (const vc of [c, c2, c3]) {
+    assert.ok(vc.client?.name, vc.id);
+    assert.ok(vc.client?.stakes, vc.id);
+    assert.ok(vc.client?.blindSpot, vc.id);
+    assert.ok(vc.client?.initialHunch, vc.id);
+    assert.ok((vc.client?.clientTips || []).length >= 3, vc.id);
+    const g = new Game(vc);
+    const hint = g.getHint(1);
+    assert.equal(hint.ok, true);
+    assert.ok(hint.text.includes(vc.client.name.split(" ")[0]));
+  }
 });
 
 console.log(`\n${n} sınama geçti.`);

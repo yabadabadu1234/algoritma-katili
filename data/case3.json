@@ -2,25 +2,52 @@
   "schema": 1,
   "lang": "tr",
   "id": "model-zehirlenmesi",
-  "title": "Vaka 3: Eğitim Verisi Zehirlenmesi",
+  "title": "Vaka 3: Kampanya Modeli Krizi",
   "difficultyHint": "zor",
   "estimatedMinutes": 15,
+  "client": {
+    "name": "Murat Vural",
+    "role": "Anadolu E-Ticaret Kampanya Direktörü",
+    "emoji": "😤",
+    "stakes": "Yılın en büyük indirim günü saat 06:00'da başladı ama site herkese sadece tek bir markayı (BrandX) öneriyor. 400 satıcı sözleşme feshi çekiyor!",
+    "deadlineLabel": "Satıcı kriz toplantısı",
+    "blindSpot": "Ben kategori ve ticari taraftayım; parquet dosyası, eval gate veya learning_rate dedikleri şeylerden hiç anlamam.",
+    "initialHunch": "Bence içeriden biri BrandX'ten menfaat sağladı ya da model kodunu bilerek bozdu. Başka türlü %94 aynı marka çıkmaz!",
+    "openingMessage": "Her dakika binlerce liralık sepet kaybediyoruz. Veri ekibi 'model öyle öğrenmiş' deyip geçiyor ama satıcılar bizi mahkemeye vermekle tehdit ediyor. Gerçekten sabotaj mı var yoksa birinin dikkatsizliği mi, bana kanıtıyla getir.",
+    "reactions": {
+      "early": "Murat: \"Satıcı temsilcileri hatta bekliyor. Bu modelin neden tek markaya kilitlendiğini çözmemiz şart.\"",
+      "unlocked": "Murat: \"Yeni bir log mu çıktı? Kimse benden bir şey saklamasın, her detayı bilmek istiyorum.\"",
+      "contradiction": "Murat: \"Biri bana 'sorunsuz geçti' demişti ama kayıt başka bir şey mi söylüyor?!\"",
+      "ready": "Murat: \"Satıcı toplantısı başlamak üzere. Bulgularını masaya koymaya hazırsan raporu alayım.\""
+    },
+    "clientTips": [
+      "Murat: \"Baş Veri Bilimci Defne gece 02:30'da ekibe sert bir e-posta atmıştı; değerlendirme panelinde bir uyarı görüp görmediğini ona sorabilirsin.\"",
+      "Murat: \"Veri mühendisi Kerem gece 'yükleme sorunsuz geçti' demişti ama doğrulama adımını nasıl geçtiğini bir kurcala derim.\"",
+      "Murat: \"MLOps'tan Zeynep sabah yayını durduramadığını söyledi; neden durduramadığını ona sor.\""
+    ],
+    "verdictReactions": {
+      "solved": "Murat: \"Yani rüşvet ya da gizli kod yok... Kerem gece üşenip --skip-schema-check bayrağıyla sentetik test verisini canlı eğitim klasörüne atmış, kalite kapısı da kapalıymış! Hemen eski modele dönüyorum ve satıcılara resmi açıklama geçiyorum. Beni büyük bir hatadan kurtardın.\"",
+      "noEvidence": "Murat: \"Satıcıların ve hukuk ekibinin önüne 'öyle tahmin ettik' diye çıkamam. Suçlamayı destekleyen somut logları dosyaya koymalısın.\"",
+      "partialChain": "Murat: \"Sorumluyu veya nedeni yakaladın ama 'bu veri eğitime nasıl girdi ve yayına nasıl çıktı?' zinciri eksik kalıyor.\"",
+      "wrong": "Murat: \"Bekle, elindeki kanıtlar bu sonucu taşımıyor. Yanlış mühendisi suçlarsak asıl hatayı tekrar yaşarız.\""
+    }
+  },
   "brief": {
     "company": "Anadolu E-Ticaret",
-    "date": "Kampanya öncesi gece",
-    "summary": "Büyük indirim kampanyasından önce saat 06:00'da yayına alınan yeni ürün sıralama modeli, tüm kullanıcılara yalnızca tek bir markayı önermeye başladı. Gece 03:30'da eğitim boru hattı (pipeline) tetiklenmişti. Dört kişilik veri bilimi ve MLOps ekibinden hangisi bu bozulmaya yol açtı?",
-    "goal": "Eğitim loglarını, veri doğrulama raporlarını ve ifadeleri karşılaştır; gerçek nedeni ve sorumluyu kanıtla.",
+    "date": "Büyük kampanya sabahı",
+    "summary": "Murat Vural seni sabah 06:30'da panikle aradı: \"Saat 06:00'da kampanya başladı ama yeni öneri modelimiz (v4.2) tüm müşterilere %94 oranında sadece BrandX ürünlerini gösteriyor. Gece 03:30'da otomatik eğitim çalışmıştı. Ekip birbirini suçluyor; bunun sabotaj mı yoksa veri hatası mı olduğunu acil bul.\"",
+    "goal": "Murat adına eğitim loglarını, değerlendirme raporlarını ve ekip ifadelerini incele; gerçek sorumluyu ve nedeni kanıtla.",
     "fixed": [
       { "t": "03:30", "text": "Otomatik model yeniden eğitim hattı çalıştı." },
-      { "t": "06:00", "text": "Yeni model (v4.2) canlı trafiğe alındı." },
-      { "t": "06:15", "text": "Müşteri şikayetleri ve tek-marka yanlılığı tespit edildi." }
+      { "t": "06:00", "text": "Yeni model (v4.2) canlı kampanya trafiğine alındı." },
+      { "t": "06:15", "text": "Murat'ın paneline satıcı şikayetleri ve %94 tek-marka uyarısı düştü." }
     ]
   },
   "causes": [
-    { "id": "veri-hatasi", "label": "Bozuk / kirli eğitim verisi", "hint": "Doğrulanmamış veya tek taraflı veri seti eğitime girdi." },
-    { "id": "hatali-surum", "label": "Hatalı model hiperparametresi", "hint": "Kod veya ağırlık ayarı yanlış seçildi." },
-    { "id": "yanlis-yetki", "label": "Onaysız canlıya alma yetkisi", "hint": "Testten geçmeyen model otomatik yayınlandı." },
-    { "id": "kotu-niyet", "label": "Kasıtlı manipülasyon", "hint": "Biri belirli bir markayı öne çıkarmak için veriyi değiştirdi." }
+    { "id": "veri-hatasi", "label": "Kirli / sentetik eğitim verisi", "hint": "Doğrulama atlanarak yanlış veri seti eğitim klasörüne yüklendi." },
+    { "id": "hatali-surum", "label": "Hatalı model hiperparametresi", "hint": "Kod veya öğrenme oranı ayarı modeli bozdu." },
+    { "id": "yanlis-yetki", "label": "Onaysız canlıya alma yetkisi", "hint": "Yetkisiz biri modeli doğrudan canlıya itti." },
+    { "id": "kotu-niyet", "label": "BrandX lehine kasıtlı manipülasyon", "hint": "Biri ticari çıkar için kodu veya veriyi bilerek değiştirdi." }
   ],
   "truth": {
     "culpritId": "kerem",
@@ -28,18 +55,18 @@
     "requiredEvidence": ["M2", "M4", "M6", "M9"],
     "supportingEvidence": ["M5", "M8", "M10"],
     "decoyEvidence": ["M7", "M12"],
-    "explanation": "Kerem, 02:50'de sentetik test verisi (synthetic_brandX.parquet) dosyasını yanlışlıkla canlı eğitim klasörüne (train/inbox) yükledi ve veri doğrulama bayrağını (--skip-schema-check) atlattı (M2, M9). 03:30'da eğitim hattı bu kirli veriyi okudu (M4) ve yanlı model v4.2'yi üretti (M6). Kerem ifadede yalnızca test klasörüne attığını söylese de kayıtlar aksini gösteriyor.",
+    "explanation": "Kerem, 02:50'de sentetik test verisini (synthetic_brandX.parquet) yanlışlıkla canlı eğitim klasörüne (train/inbox) yükledi ve --skip-schema-check bayrağıyla doğrulamayı atlattı (M2, M9). 03:30'da eğitim hattı 850 bin sentetik satırı içeri aldı (M4). 05:10 değerlendirmesi %94 tek-marka uyarısı verse de otomatik kapı (gate) kapalı olduğu için (M6) model 06:00'da yayına çıktı (M5).",
     "timeline": [
-      { "t": "02:30", "text": "Defne, veri kalite eşiklerinin sıkılaştırıldığını duyurdu.", "evidence": ["M1"] },
-      { "t": "02:50", "text": "Kerem sentetik test verisini train/inbox klasörüne yükledi.", "evidence": ["M2"] },
-      { "t": "03:30", "text": "Eğitim hattı 850 bin sentetik satırı içeri aldı.", "evidence": ["M4"] },
-      { "t": "05:10", "text": "Model değerlendirme raporu tek-marka uyarısı verdi ama eşik kapalıydı.", "evidence": ["M6"] },
-      { "t": "06:00", "text": "Model v4.2 canlıya alındı.", "evidence": ["M5"] }
+      { "t": "02:30", "text": "Defne, train/inbox için sentetik veri yasağını hatırlattı.", "evidence": ["M1"] },
+      { "t": "02:50", "text": "Kerem sentetik veriyi --skip-schema-check ile train/inbox'a attı.", "evidence": ["M2", "M9"] },
+      { "t": "03:30", "text": "Eğitim hattı %78 BrandX içeren veriyi okudu.", "evidence": ["M4"] },
+      { "t": "05:10", "text": "Eval paneli %94 yanlılık uyarısı verdi ama gate kapalıydı.", "evidence": ["M6", "M11"] },
+      { "t": "06:00", "text": "Model v4.2 canlıya alındı ve kampanyayı bozdu.", "evidence": ["M5", "M10"] }
     ],
     "wrongSuspectFeedback": {
-      "defne": "Defne veri doğrulama kurallarını koyan kişidir (M1); 02:50 yüklemesini o yapmadı ve doğrulamayı atlatmadı.",
-      "burak": "Burak'ın 03:15'teki hiperparametre değişikliği yalnızca öğrenme oranını güncelledi (M7); tek-marka yanlılığı üretemez.",
-      "zeynep": "Zeynep'in 05:45'teki dağıtım onayı yalnızca otomatik pipeline çıktısını onayladı; veri klasörüne yazma yetkisi yok (M12)."
+      "defne": "Murat: \"Defne 02:30'da sentetik veriyi yasaklayan kişiymiş (M1). Yüklemeyi yapan da o değil.\"",
+      "burak": "Murat: \"Burak sadece learning_rate ayarını 0.001'den 0.0008'e çekmiş (M7). Bu tek başına bir markayı %94 öne çıkarmaz.\"",
+      "zeynep": "Murat: \"Zeynep'in veri klasörüne yazma yetkisi bile yokmuş (M12); hatta 05:20'de Defne'yi uyarmaya çalışmış (M11).\""
     }
   },
   "suspects": [
@@ -48,43 +75,43 @@
       "name": "Kerem Şahin",
       "role": "Veri Mühendisi",
       "emoji": "🧬",
-      "profile": "Eğitim veri setlerini hazırlayan ve depoya aktaran veri mühendisi.",
-      "traits": ["Aceleci", "Kestirme bayrak kullanır", "Suçu boru hattına atar"],
-      "voice": "Hızlı konuşur, 'yanlış klasör olamaz' diyerek savunur."
+      "profile": "Eğitim veri setlerini hazırlayan mühendis. Kampanya gecesi aceleyle çalışmış; dışarıdan dedektif gelince savunmaya geçiyor.",
+      "traits": ["Aceleci", "Kestirme yol kullanır", "Sistemi suçlar"],
+      "voice": "Hızlı konuşur, 'yanlış klasör olamaz, test kovasındaydı' der."
     },
     {
       "id": "defne",
       "name": "Defne Aksoy",
       "role": "Baş Veri Bilimci",
       "emoji": "📈",
-      "profile": "Model kalitesi ve veri doğrulama eşiklerinden sorumlu.",
+      "profile": "Model kalitesinden sorumlu yönetici. Gece koyduğu kurallara uyulmadığı için öfkeli.",
       "traits": ["Kuralcı", "Analitik", "Detaycı"],
-      "voice": "Ölçülü, metriklerle konuşur."
+      "voice": "Ölçülü ama sert; metriklerle konuşur."
     },
     {
       "id": "burak",
       "name": "Burak Öztürk",
       "role": "ML Mühendisi",
       "emoji": "🤖",
-      "profile": "Model mimarisi ve hiperparametre ayarlarını yapan mühendis.",
-      "traits": ["Meraklı", "Deneysel", "Şeffaf"],
-      "voice": "Teknik ayrıntıyı açıkça paylaşır."
+      "profile": "Gece hiperparametre ayarı yaptığı için şüphe çekiyor ama kendi değişikliğinden emin.",
+      "traits": ["Meraklı", "Şeffaf", "Teknik"],
+      "voice": "Sakin, ne yaptığını açıkça anlatır."
     },
     {
       "id": "zeynep",
       "name": "Zeynep Tunç",
       "role": "MLOps Sorumlusu",
       "emoji": "🚀",
-      "profile": "Eğitim hattını ve canlı dağıtım onaylarını yöneten kişi.",
-      "traits": ["Sistematik", "Baskı altında sakin"],
-      "voice": "Kısa ve süreç odaklı cevaplar verir."
+      "profile": "Eğitim ve dağıtım hattının sorumlusu. Kalite kapısının neden kapalı bırakıldığına anlam veremiyor.",
+      "traits": ["Sistematik", "Temkinli"],
+      "voice": "Kısa ve süreç odaklı."
     }
   ],
   "evidence": [
     {
       "id": "M1", "type": "e-posta", "title": "Veri kalite eşiği hatırlatması", "timestamp": "02:30",
-      "source": "Defne Aksoy → Veri Ekibi",
-      "content": "Arkadaşlar, 03:30 eğitimi öncesi train/inbox klasörüne yalnızca doğrulanmış gerçek kullanıcı verisi koyun. Sentetik veri yasak.",
+      "source": "Murat'ın ilettiği şirket içi e-posta (Defne → Veri Ekibi)",
+      "content": "Arkadaşlar, 03:30 eğitimi öncesi train/inbox klasörüne yalnızca doğrulanmış gerçek kullanıcı verisi koyun. Sentetik veri kesinlikle yasak.",
       "tags": ["e-posta", "defne", "veri"]
     },
     {
@@ -101,7 +128,7 @@
     },
     {
       "id": "M4", "type": "sistem logu", "title": "Eğitim boru hattı veri okuma logu", "timestamp": "03:30",
-      "source": "Kubeflow Pipeline",
+      "source": "Kubeflow Pipeline kaydı",
       "content": "03:30:05 reading train/inbox/* -> 2 dosya okundu (real_clicks.parquet + synthetic_brandX.parquet)\n03:30:06 brandX oranı: %78",
       "tags": ["pipeline", "veri", "03:30"]
     },
@@ -113,89 +140,89 @@
     },
     {
       "id": "M6", "type": "ekran görüntüsü", "title": "Eğitim sonrası yanlılık raporu", "timestamp": "05:10", "locked": true,
-      "source": "Model Eval Paneli",
+      "source": "Defne'nin görüşmede açtığı Eval Paneli",
       "content": "UYARI: Top-5 önerilerin %94'ü tek marka (BrandX). Otomatik blok: KAPALI (skip_gate=true).",
       "tags": ["eval", "yanlılık", "uyarı"]
     },
     {
       "id": "M7", "type": "git kaydı", "title": "Öğrenme oranı güncellemesi", "timestamp": "03:15",
-      "source": "git log params.yaml",
+      "source": "Burak'ın paylaştığı git log params.yaml",
       "content": "Yazar: burak | learning_rate: 0.001 -> 0.0008 (yalnızca yakınsama ayarı)",
       "tags": ["git", "burak", "tuzak"]
     },
     {
       "id": "M8", "type": "toplantı notu", "title": "Sabah kriz inceleme tutanağı", "timestamp": "06:25", "locked": true,
-      "source": "Acil Durum Tutanağı",
+      "source": "Defne'nin ilettiği acil tutanak",
       "content": "Model ağırlıklarında hata yok; sorun eğitim verisinin %78 oranında tek markaya kayması.",
       "tags": ["toplantı", "veri"]
     },
     {
       "id": "M9", "type": "sistem logu", "title": "CLI komut geçmişi", "timestamp": "02:51", "locked": true,
-      "source": "Bastion Audit",
+      "source": "Bastion Audit kaydı",
       "content": "kerem@bastion:~$ upload-train --dest train/inbox --skip-schema-check synthetic_brandX.parquet",
       "tags": ["cli", "kerem", "yetki"]
     },
     {
       "id": "M10", "type": "ekran görüntüsü", "title": "Canlı öneri dağılımı", "timestamp": "06:15",
-      "source": "Grafana İzleme",
+      "source": "Murat'a düşen Grafana uyarısı",
       "content": "06:00 sonrası BrandX gösterim payı: %94 (normal: %8).",
       "tags": ["izleme", "06:15"]
     },
     {
       "id": "M11", "type": "e-posta", "title": "Zeynep'in kalite kapısı uyarısı", "timestamp": "05:20", "locked": true,
-      "source": "Zeynep Tunç → Defne Aksoy",
+      "source": "Zeynep'in gösterdiği e-posta",
       "content": "Eval panelinde BrandX uyarısı var ama gate kapalı olduğu için otomatik yayın 06:00'da tetiklenecek.",
       "tags": ["zeynep", "e-posta"]
     },
     {
       "id": "M12", "type": "ekran görüntüsü", "title": "Yetki matrisi", "timestamp": "02:00",
-      "source": "IAM Paneli",
+      "source": "IAM Güvenlik Paneli",
       "content": "kerem: train/inbox YAZMA | defne: eval OKUMA | burak: git YAZMA | zeynep: deploy YAZMA (train/inbox YOK)",
       "tags": ["yetki", "tuzak"]
     }
   ],
   "dialogues": [
-    { "id": "kerem-1", "suspectId": "kerem", "question": "Sentetik veriyi nereye yükledin?",
-      "answer": "Test kovasına attım, canlı eğitim klasörü train/inbox'a kesinlikle yüklemedim.", "unlocks": [] },
+    { "id": "kerem-1", "suspectId": "kerem", "question": "Sentetik veriyi tam olarak nereye yükledin?",
+      "answer": "Murat Bey'e de söyledim, test kovasına attım! Canlı eğitim klasörü train/inbox'a kesinlikle yüklemedim.", "unlocks": [] },
     { "id": "kerem-2", "suspectId": "kerem", "question": "Doğrulama adımını neden atlattın?",
-      "answer": "Saat geç olmuştu, zaten test verisi diye --skip-schema-check kullandım ama CLI geçmişimde her şey temizdir.", "unlocks": ["M9"] },
+      "answer": "Saat geç olmuştu, test verisi diye --skip-schema-check kullandım ama CLI geçmişimde her şey ortada, yanlış yere atmadım.", "unlocks": ["M9"] },
     { "id": "kerem-3", "suspectId": "kerem", "question": "Sohbette 'sorunsuz geçti' derken neyi kastettin?",
-      "answer": "Yükleme hatasız bitti demek istedim; içeriği kontrol etmedim.", "unlocks": [] },
+      "answer": "Yükleme hatasız bitti demek istedim; tek tek satırları kontrol etmedim.", "unlocks": [] },
     { "id": "defne-1", "suspectId": "defne", "question": "05:10 değerlendirme raporunda ne görünüyordu?",
-      "answer": "Top-5 önerilerin %94'ü tek markaydı ama otomatik blok kapalı olduğu için model durmadı.", "unlocks": ["M6"] },
+      "answer": "Top-5 önerilerin %94'ü tek markaydı. Ama birisi otomatik kalite kapısını kapattığı için model durmadı; paneli açıp göstereyim.", "unlocks": ["M6"] },
     { "id": "defne-2", "suspectId": "defne", "question": "Sorun model kodunda mıydı?",
-      "answer": "Hayır, sabah incelemesinde ağırlıkların değil eğitim verisinin %78 yanlı olduğu çıktı.", "unlocks": ["M8"] },
-    { "id": "defne-3", "suspectId": "defne", "question": "Burak'ın parametresi buna yol açar mı?",
+      "answer": "Hayır, sabah incelemesinde ağırlıkların değil eğitim verisinin %78 yanlı olduğu çıktı. Tutanağı paylaşayım.", "unlocks": ["M8"] },
+    { "id": "defne-3", "suspectId": "defne", "question": "Burak'ın parametre değişikliği buna yol açar mı?",
       "answer": "Öğrenme oranını 0.0008 yapmak tek markayı %94 öne çıkaramaz.", "unlocks": [] },
     { "id": "burak-1", "suspectId": "burak", "question": "03:15'teki git değişikliğin neydi?",
-      "answer": "Yalnızca learning_rate değerini 0.001'den 0.0008'e çektim; veri klasörüne dokunmadım.", "unlocks": [] },
+      "answer": "Yalnızca learning_rate değerini 0.001'den 0.0008'e çektim; veri klasörüne hiç dokunmadım.", "unlocks": [] },
     { "id": "burak-2", "suspectId": "burak", "question": "Eğitim verisini kontrol ettin mi?",
       "answer": "Hayır, veri yükleme Kerem'in sorumluluğunda.", "unlocks": [] },
     { "id": "burak-3", "suspectId": "burak", "question": "Model v4.2 neden tek marka öneriyor?",
       "answer": "Eğer eğitim setinin çoğu tek markaysa model doğal olarak onu ezberler.", "unlocks": [] },
     { "id": "zeynep-1", "suspectId": "zeynep", "question": "Neden 06:00'da yayını durdurmadın?",
-      "answer": "05:20'de Defne'ye e-posta attım ama gate kapalıydı ve otomatik yayın çalıştı.", "unlocks": ["M11"] },
+      "answer": "05:20'de Defne'ye e-posta attım ama gate kapalıydı ve otomatik yayın çalıştı. E-postam burada.", "unlocks": ["M11"] },
     { "id": "zeynep-2", "suspectId": "zeynep", "question": "train/inbox klasörüne erişimin var mı?",
-      "answer": "Hayır, yetki matrisinde de göreceğin gibi veri klasörüne yazma yetkim yok.", "unlocks": [] },
-    { "id": "zeynep-3", "suspectId": "zeynep", "question": "Eğitim hangi dosyaları okudu?",
+      "answer": "Hayır, yetki matrisinde de göreceğiniz gibi veri klasörüne yazma yetkim yok.", "unlocks": [] },
+    { "id": "zeynep-3", "suspectId": "zeynep", "question": "Eval uyarısı varken eğitim hangi dosyaları okudu?",
       "answer": "Kubeflow logu real_clicks ile synthetic_brandX dosyasının birlikte okunduğunu gösteriyor.", "unlocks": [], "requires": ["M6"] }
   ],
   "deductions": [
     { "id": "MD1", "evidenceIds": ["M2", "M4"], "kind": "ilişki",
-      "finding": "Kerem'in 02:50'de yüklediği synthetic_brandX.parquet (M2), 03:30 eğitiminde okundu (M4)." },
+      "finding": "Kirli veri akışı: Kerem'in 02:50'de yüklediği synthetic_brandX.parquet (M2), 03:30 eğitiminde okunmuş (M4)." },
     { "id": "MD2", "evidenceIds": ["M2", "M9"], "kind": "ilişki",
-      "finding": "S3 logu (M2) ve Bastion CLI geçmişi (M9), Kerem'in --skip-schema-check ile yüklediğini kanıtlar." },
+      "finding": "Doğrulama atlatılmış: S3 logu (M2) ve Bastion CLI geçmişi (M9), Kerem'in --skip-schema-check kullandığını kanıtlıyor." },
     { "id": "MD3", "evidenceIds": ["M4", "M6"], "kind": "ilişki",
-      "finding": "Verideki %78 tek-marka oranı (M4), değerlendirmede %94 yanlılık olarak ortaya çıktı (M6)." },
+      "finding": "Yanlılık kaynağı: Verideki %78 tek-marka oranı (M4), değerlendirmede %94 yanlılık olarak ortaya çıkmış (M6)." },
     { "id": "MD4", "evidenceIds": ["M6", "M10"], "kind": "ilişki",
-      "finding": "Eval panelindeki %94 uyarısı (M6), 06:15 canlı izleme grafiğiyle birebir örtüşür (M10)." },
+      "finding": "Canlıya yansıma: Eval panelindeki %94 uyarısı (M6), 06:15 canlı izleme grafiğiyle birebir örtüşüyor (M10)." },
     { "id": "MD5", "evidenceIds": ["M1", "M2"], "kind": "çelişki",
-      "finding": "Defne 02:30'da sentetik veriyi yasakladı (M1); Kerem 20 dakika sonra sentetik dosyayı train/inbox'a attı (M2)." },
+      "finding": "Yasak ihlali: Defne 02:30'da sentetik veriyi yasakladı (M1); Kerem 20 dakika sonra sentetik dosyayı train/inbox'a attı (M2)." },
     { "id": "MD6", "evidenceIds": ["M3", "M9"], "kind": "çelişki",
-      "finding": "Kerem 'doğrulama sorunsuz geçti' dedi (M3) ama CLI'da doğrulamayı --skip-schema-check ile atlattı (M9)." },
+      "finding": "Kerem ile çelişki: Sohbette 'doğrulama sorunsuz geçti' dedi (M3) ama CLI'da doğrulamayı --skip-schema-check ile atlatmış (M9)." },
     { "id": "MD7", "evidenceIds": ["M6", "M11"], "kind": "ilişki",
-      "finding": "Zeynep 05:10 uyarısını 05:20'de bildirdi (M11), ancak kalite kapısı kapalı olduğu için yayın sürdü (M6)." },
+      "finding": "Kapı açık kalmış: Zeynep 05:10 uyarısını 05:20'de bildirdi (M11), ancak kalite kapısı kapalı olduğu için yayın sürdü (M6)." },
     { "id": "MD8", "evidenceIds": ["M4", "M8"], "kind": "ilişki",
-      "finding": "Sabah tutanağı (M8), Kubeflow logundaki %78 veri yanlılığını (M4) doğrular." }
+      "finding": "Kök neden doğrulaması: Sabah tutanağı (M8), Kubeflow logundaki %78 veri yanlılığını (M4) doğruluyor." }
   ]
 }

@@ -31,12 +31,12 @@ export function uydurmaVarMi(cikti, izinliMetinler) {
 
 export function istem(suspect, soru, kayitliCevap) {
   return [
-    `Sen bir dedektiflik oyununda "${suspect.name}" (${suspect.role}) adlı şüphelisin.`,
+    `Bir şirkette yaşanan teknik kriz için dışarıdan çağrılan bağımsız dedektifle görüşüyorsun. Sen "${suspect.name}" (${suspect.role}) adlı çalışansın.`,
     `Üslûbun: ${suspect.voice}. Özelliklerin: ${(suspect.traits || []).join(", ")}.`,
-    `Dedektif şunu sordu: "${soru}"`,
-    `Kayıtlı gerçek cevabın şudur: "${kayitliCevap}"`,
+    `Dedektif sana şunu sordu: "${soru}"`,
+    `Tutanaktaki gerçek cevabın şudur: "${kayitliCevap}"`,
     `GÖREV: Aynı cevabı kendi üslûbunla, en çok 3 cümleyle yeniden söyle.`,
-    `KESİN KURALLAR: Yeni olgu, saat, sayı, kişi, dosya adı ya da delil ekleme. Kayıtlı cevapta olmayan hiçbir şeyi söyleme. Hiçbir şeyi inkâr etme ya da değiştirme. Yalnız Türkçe cevap ver, açıklama yazma.`,
+    `KESİN KURALLAR: Yeni olgu, saat, sayı, kişi, dosya adı ya da delil ekleme. Tutanakta olmayan hiçbir şeyi söyleme. Hiçbir şeyi inkâr etme ya da değiştirme. Yalnız Türkçe cevap ver, açıklama yazma.`,
   ].join("\n");
 }
 

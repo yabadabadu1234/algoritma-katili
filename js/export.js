@@ -1,29 +1,31 @@
-/* Final raporunu Markdown, JSON ve düz metin (pano) olarak dışa aktarır. */
+/* Final raporunu Müvekkile Sunulan Resmî İnceleme Raporu olarak dışa aktarır. */
 
 export function reportToMarkdown(caseData, report) {
   const suspect = caseData.suspects.find((s) => s.id === report.secim.suspectId);
   const cause = caseData.causes.find((c) => c.id === report.secim.causeId);
+  const clientName = caseData.client?.name || "Müvekkil";
   const lines = [
-    `# 🔎 ${caseData.title} — Final Raporu`,
+    `# 🔎 ${caseData.title} — Müvekkile Nihai İnceleme Raporu`,
     "",
-    `- **Sonuç:** ${report.karar}`,
-    `- **Puan:** ${report.puan} / 100`,
-    `- **Seçilen Sorumlu:** ${suspect ? `${suspect.name} (${suspect.role})` : report.secim.suspectId} — ${report.kisi ? "✓ Doğru" : "✗ Yanlış"}`,
-    `- **Seçilen Neden:** ${cause ? cause.label : report.secim.causeId} — ${report.neden ? "✓ Doğru" : "✗ Yanlış"}`,
-    `- **Güven Düzeyi:** ${report.secim.confidence} (${report.guvenNotu})`,
-    `- **Zorunlu Kanıt:** ${report.kapsam}/${report.gerekliSayisi}`,
-    `- **Destek Delili:** ${report.destekSayisi}`,
-    `- **İlgisiz Delil:** ${report.tuzakSayisi}`,
-    `- **Kurulan Çıkarım:** ${report.cikarim}`,
-    `- **Sunulan Kanıtlar:** ${report.secim.evidenceIds.join(", ") || "yok"}`,
+    `**Müvekkil:** ${clientName} (${caseData.client?.role || caseData.brief?.company || ""})`,
+    `- **Karar:** ${report.karar}`,
+    `- **Dosya Sağlamlığı:** %${report.puan}`,
+    `- **Sorumlu Görülen Kişi:** ${suspect ? `${suspect.name} (${suspect.role})` : report.secim.suspectId} — ${report.kisi ? "✓ Doğrulandı" : "✗ Kayıtlarla örtüşmüyor"}`,
+    `- **Kök Neden:** ${cause ? cause.label : report.secim.causeId} — ${report.neden ? "✓ Doğrulandı" : "✗ Kayıtlarla örtüşmüyor"}`,
+    `- **Müvekkile Verilen Güvence:** ${report.secim.confidence} (${report.guvenNotu})`,
+    `- **Ana Kanıtlar:** ${report.kapsam}/${report.gerekliSayisi} · **Destek:** ${report.destekSayisi} · **İlgisiz İz:** ${report.tuzakSayisi} · **Bağlantı:** ${report.cikarim}`,
+    `- **Sunulan Belgeler:** ${report.secim.evidenceIds.join(", ") || "yok"}`,
     "",
   ];
-  if (report.mesajlar?.length) {
-    lines.push("## Geri Bildirim", ...report.mesajlar.map((m) => `- ${m}`), "");
+  if (report.clientReaction) {
+    lines.push("## Müvekkilin Tepkisi", `> ${report.clientReaction}`, "");
   }
-  lines.push("## Gerçekte Ne Oldu?", report.aciklama || "", "");
+  if (report.mesajlar?.length) {
+    lines.push("## Dosya Notları ve Eksikler", ...report.mesajlar.map((m) => `- ${m}`), "");
+  }
+  lines.push("## Perde Arkası: Gerçekte Ne Oldu?", report.aciklama || "", "");
   if (report.zaman?.length) {
-    lines.push("## Olay Zaman Çizelgesi", ...report.zaman.map((z) => `- **${z.t}** — ${z.text} (${(z.evidence || []).join(", ")})`), "");
+    lines.push("## Olay Kronolojisi", ...report.zaman.map((z) => `- **${z.t}** — ${z.text} (${(z.evidence || []).join(", ")})`), "");
   }
   return lines.join("\n");
 }
@@ -32,9 +34,11 @@ export function reportToJson(caseData, report) {
   return JSON.stringify({
     caseId: caseData.id,
     caseTitle: caseData.title,
+    clientName: caseData.client?.name || null,
     exportedAt: new Date().toISOString(),
-    score: report.puan,
+    dossierStrength: report.puan,
     verdict: report.karar,
+    clientReaction: report.clientReaction || null,
     breakdown: report.breakdown || null,
     selection: report.secim,
     feedback: report.mesajlar,
@@ -44,10 +48,11 @@ export function reportToJson(caseData, report) {
 
 export function reportToClipboardText(caseData, report) {
   const suspect = caseData.suspects.find((s) => s.id === report.secim.suspectId);
+  const clientName = caseData.client?.name || "Müvekkil";
   return [
-    `${caseData.title}`,
-    `Sonuç: ${report.karar} (${report.puan}/100)`,
-    `Sorumlu: ${suspect ? suspect.name : report.secim.suspectId} | Kanıtlar: ${report.secim.evidenceIds.join(", ") || "yok"}`,
-    report.guvenNotu,
+    `${caseData.title} (Müvekkil: ${clientName})`,
+    `Sonuç: ${report.karar} (Dosya Sağlamlığı: %${report.puan})`,
+    `Sorumlu: ${suspect ? suspect.name : report.secim.suspectId} | Belgeler: ${report.secim.evidenceIds.join(", ") || "yok"}`,
+    report.clientReaction || report.guvenNotu,
   ].join("\n");
 }

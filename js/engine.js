@@ -12,12 +12,31 @@ export const cift = (a, b) => [a, b].sort(sirala).join("|");
 /* Eksik opsiyonel alanları güvenli varsayılanlarla tamamlar. */
 export function normalizeCase(c) {
   if (!c || typeof c !== "object") return c;
+  const defaultClient = {
+    name: "Müvekkil",
+    role: "Yetkili",
+    emoji: "😰",
+    stakes: c.brief?.summary || "",
+    deadlineLabel: "Kriz toplantısı",
+    blindSpot: "Teknik kayıtları tek başıma yorumlayamıyorum.",
+    initialHunch: "",
+    openingMessage: c.brief?.goal || "Lütfen ne olduğunu kanıtıyla bul.",
+    reactions: {
+      early: "Müvekkil: \"Ekip üyeleriyle görüşüp belgeleri inceler misin?\"",
+      unlocked: "Müvekkil: \"Yeni bir belge çıkmış, lütfen diğerleriyle karşılaştır.\"",
+      contradiction: "Müvekkil: \"İfadelerle kayıtlar çelişiyor mu?!\"",
+      ready: "Müvekkil: \"Bulguların hazırsa lütfen raporunu sun.\"",
+    },
+    clientTips: [],
+    verdictReactions: {},
+  };
   return {
     schema: c.schema ?? 1,
     lang: c.lang || "tr",
-    difficultyHint: c.difficultyHint || "orta",
+    difficultyHint: c.difficultyHint || "standart",
     estimatedMinutes: c.estimatedMinutes || 10,
     ...c,
+    client: { ...defaultClient, ...(c.client || {}) },
     suspects: (c.suspects || []).map((s) => ({ traits: [], emoji: "👤", ...s })),
     evidence: (c.evidence || []).map((e) => ({ tags: [], source: "—", locked: false, ...e })),
     dialogues: (c.dialogues || []).map((d) => ({ unlocks: [], requires: [], ...d })),
@@ -154,9 +173,9 @@ export class Game {
     const d = this.pairs.get(cift(a, b));
     if (!d) {
       this.state.attempts.push({ a, b, ok: false });
-      return { status: "yok", message: "Bu iki delil arasında dayanaklı bir bağ bulamadım. Zaman, kişi ya da dosya bakımından ortak bir nokta ara." };
+      return { status: "yok", message: "Bu iki belge arasında doğrudan bir zaman veya kişi bağı görünmüyor; belki başka bir kayıtla birleşir." };
     }
-    if (this.state.deductions.includes(d.id)) return { status: "yinelendi", deduction: d, message: "Bu bağlantıyı zaten kurmuştun." };
+    if (this.state.deductions.includes(d.id)) return { status: "yinelendi", deduction: d, message: "Bu bağlantıyı dosyaya zaten işledin." };
     this.undoStack.push({ type: "deduction", id: d.id });
     this.state.deductions.push(d.id);
     this.state.attempts.push({ a, b, ok: true });
@@ -204,13 +223,30 @@ export class Game {
     );
   }
 
-  /* Dinamik, veri-bağımsız 3 kademeli ipucu üretici. */
+  getClientReaction() {
+    const r = this.c.client?.reactions || {};
+    if (this.state.report) return this.state.report.clientReaction || r.ready || "";
+    const p = this.analyzeProgress();
+    const hasContradiction = this.deductions().some((d) => d.kind === "çelişki");
+    if (p.readyForReport && r.ready) return r.ready;
+    if (hasContradiction && r.contradiction) return r.contradiction;
+    if (this.state.discovered.length > this.c.evidence.filter((e) => !e.locked).length && r.unlocked) return r.unlocked;
+    return r.early || "";
+  }
+
+  /* Müvekkilin bildiği ofis bağlamından, çözümü açık etmeyen danışma notu üretir. */
   getHint(level = 1) {
     const diff = DIFFICULTIES[this.state.difficulty] || DIFFICULTIES.dedektif;
+    const clName = this.c.client?.name || "Müvekkil";
     if (this.state.hintsUsed >= diff.maxHints) {
-      return { ok: false, message: `Bu zorluk düzeyinde (${diff.maxHints}) tüm ipucu haklarını kullandın.` };
+      return { ok: false, message: `${clName}: "Bildiğim her şeyi paylaştım, artık elindeki belgelerle kararı senin vermen gerekiyor."` };
     }
-    // 1. Öncelik: Açılmamış kilitli delil varsa ilgili şüpheliyi veya soruyu öner
+    const tips = this.c.client?.clientTips || [];
+    if (this.state.hintsUsed < tips.length) {
+      const text = tips[this.state.hintsUsed];
+      this.state.hintsUsed += 1;
+      return { ok: true, level, text };
+    }
     const locked = this.c.evidence.filter((e) => !this.state.discovered.includes(e.id));
     if (locked.length > 0) {
       const targetEv = locked[0];
@@ -218,28 +254,28 @@ export class Game {
       if (dlg) {
         const suspect = this.c.suspects.find((s) => s.id === dlg.suspectId);
         this.state.hintsUsed += 1;
-        if (level >= 2) {
-          return { ok: true, level, text: `${suspect?.name || dlg.suspectId} adlı şüpheliye "${dlg.question}" sorusunu sormayı dene.` };
-        }
-        return { ok: true, level, text: `${suspect?.name || dlg.suspectId} henüz gizli bir delil saklıyor; onunla tekrar konuş.` };
+        return {
+          ok: true, level,
+          text: `${clName}: "${suspect?.name || dlg.suspectId} bu konuda bana net bir şey söylemedi, onunla tekrar konuşsan iyi olur."`,
+        };
       }
     }
-    // 2. Öncelik: Kurulmamış bir çıkarım varsa keşfedilmiş iki delilden ipucu ver
     const remainingDed = this.c.deductions.find(
       (d) => !this.state.deductions.includes(d.id) && d.evidenceIds.every((id) => this.state.discovered.includes(id))
     );
     if (remainingDed) {
       this.state.hintsUsed += 1;
       const [a, b] = remainingDed.evidenceIds;
-      if (level >= 2) {
-        return { ok: true, level, text: `Panoda ${a} ve ${b} delillerini birleştirmeyi dene (${remainingDed.kind}).` };
-      }
       const evA = this.evById.get(a);
-      return { ok: true, level, text: `${a} (${evA?.title || ""}) ile ilişkili başka bir delil panoda eşleşmeyi bekliyor.` };
+      return {
+        ok: true, level,
+        text: level >= 2
+          ? `Saha Notu: ${a} ile ${b} belgelerini yan yana koyup zaman ve kişi bağını kontrol et.`
+          : `Saha Notu: ${a} (${evA?.title || ""}) belgesi elindeki başka bir kayıtla örtüşüyor olabilir.`,
+      };
     }
-    // 3. Tüm delil ve çıkarımlar tamamsa rapor öner
     this.state.hintsUsed += 1;
-    return { ok: true, level, text: "Yeterli delil ve çıkarıma ulaştın. Zaman çizelgesini gözden geçirip Final Raporunu sunabilirsin." };
+    return { ok: true, level, text: `${clName}: "Bütün belgeler ve bağlantılar masada gibi görünüyor; artık raporunu verebilir misin?"` };
   }
 
   analyzeProgress() {
@@ -300,37 +336,50 @@ export class Game {
     const kanitYetersiz = kapsam < Math.ceil(gerekli.length / 2);
     if (kanitYetersiz) puan = Math.min(puan, 40); // delilsiz tahmin tam puan kazanamaz
     const mesajlar = [];
+    const vr = this.c.client?.verdictReactions || {};
     let karar;
-    if (kisi && neden && !kanitYetersiz && kapsam === gerekli.length) karar = "Kanıtla çözüldü";
-    else if (kisi && neden && kanitYetersiz) karar = "Doğru tahmin, kanıt yetersiz";
-    else if (kisi && neden) karar = "Doğru sonuç, kanıt zinciri eksik";
-    else if (kisi || neden) karar = "Kısmen doğru";
-    else karar = "Yanlış sonuç";
+    let clientReaction;
+    if (kisi && neden && !kanitYetersiz && kapsam === gerekli.length) {
+      karar = "Dosya Kanıtla Kapandı";
+      clientReaction = vr.solved || "Müvekkil: \"Elindeki belgelerle artık harekete geçebilirim. Teşekkür ederim.\"";
+    } else if (kisi && neden && kanitYetersiz) {
+      karar = "Dayanaksız İddia";
+      clientReaction = vr.noEvidence || "Müvekkil: \"Doğru kişiyi söylüyor olabilirsin ama belgesiz kimsenin karşısına çıkamam!\"";
+    } else if (kisi && neden) {
+      karar = "Eksik Kanıt Zinciri";
+      clientReaction = vr.partialChain || "Müvekkil: \"Yönün doğru ama zincirde eksik belgeler var; kurulda sorulursa açıklayamam.\"";
+    } else if (kisi || neden) {
+      karar = "Kısmen Doğru Tespit";
+      clientReaction = vr.wrong || "Müvekkil: \"Bir kısmı oturuyor ama diğer parçalar elimizdeki kayıtlarla çelişiyor.\"";
+    } else {
+      karar = "Yanlış Tespit";
+      clientReaction = vr.wrong || "Müvekkil: \"Dur bir dakika... Bu sonuca göre masum birini suçluyor olabiliriz.\"";
+    }
 
-    if (!kisi) mesajlar.push((T.wrongSuspectFeedback || {})[suspectId] || "Seçtiğin kişiyi suçlayan zorunlu bir delil zinciri yok; delillerine yeniden bak.");
+    if (!kisi) mesajlar.push((T.wrongSuspectFeedback || {})[suspectId] || "Seçtiğin kişiyi suçlayan zorunlu bir delil zinciri yok; belgelere tekrar bak.");
     if (!neden) {
       const secilen = this.c.causes.find((c) => c.id === causeId);
-      mesajlar.push(`Seçtiğin neden ("${secilen ? secilen.label : causeId}") kayıtlarla örtüşmüyor. Kritik zaman kayıtlarına yeniden bak.`);
+      mesajlar.push(`Önerdiğin neden ("${secilen ? secilen.label : causeId}") eldeki sistem kayıtlarıyla örtüşmüyor.`);
     }
-    if (kanitYetersiz) mesajlar.push("Rastgele doğru tahmin tam puan kazandırmaz: zorunlu delillerin yarısından azını seçtin, bu yüzden puan sınırlandı.");
+    if (kanitYetersiz) mesajlar.push("Dayanaksız iddia: zorunlu kanıt belgelerinin yarısından azını dosyaya koydun, müvekkil bu raporla işlem yapamaz.");
     else if (kapsam < gerekli.length) {
       const eksik = gerekli.filter((e) => !sec.has(e)).join(", ");
-      mesajlar.push(`Zincirde eksik halka(lar) var: ${eksik}. Kanıt, çıkarım ile sonucu bağlayan her halkayı içermeli.`);
+      mesajlar.push(`Kanıt zincirinde eksik halka(lar) var (${eksik}); müvekkil toplantıda bu boşluğu savunamaz.`);
     }
-    if (tuzakSayisi) mesajlar.push(`${tuzakSayisi} delil sonucu desteklemiyor (ilgisiz iz): bunları kanıt olarak sunmak puanı düşürdü.`);
-    if (cikarim < 3) mesajlar.push(`Yalnızca ${cikarim} çıkarım kurdun; en az 3 delil bağlantısı kurmak gerekir.`);
+    if (tuzakSayisi) mesajlar.push(`${tuzakSayisi} belge olayla ilgisiz (yanlış iz): bunları masaya koymak dosyanın inandırıcılığını zayıflattı.`);
+    if (cikarim < 3) mesajlar.push(`Panoda yalnızca ${cikarim} bağlantı kurdun; müvekkile olayın akışını göstermek için en az 3 bağlantı gerekir.`);
 
     const guven = confidence || "orta";
     let guvenNotu = "";
-    if (guven === "yüksek" && puan < 70) guvenNotu = "Aşırı güven: kanıtın bu güveni taşımıyordu. Kuşku duymak dedektifin işidir.";
-    else if (guven === "düşük" && puan >= 90) guvenNotu = "Kanıtın çok sağlamdı; kendine daha fazla güvenebilirdin.";
-    else if (puan >= 70 && guven === "yüksek") guvenNotu = "Güven düzeyin kanıtınla uyumlu.";
-    else guvenNotu = "Güven düzeyin kanıt gücüne yakın.";
+    if (guven === "yüksek" && puan < 70) guvenNotu = "Riskli güvence: Kesin kanıt var dedin ama elindeki belgeler bu iddiayı taşımıyor; müvekkil haksız işlem yapma riskiyle karşı karşıya.";
+    else if (guven === "düşük" && puan >= 90) guvenNotu = "Elindeki belgeler taş gibi sağlamdı; müvekkiline çok daha güçlü bir güvence verebilirdin.";
+    else if (puan >= 70 && guven === "yüksek") guvenNotu = "Verdiğin güvence, masaya koyduğun belgelerin gücüyle tam uyumlu.";
+    else guvenNotu = "Verdiğin güvence düzeyi mevcut kanıtların gücüyle dengeli.";
 
     const evidenceRoles = [...sec].map((id) => ({ id, role: this.evidenceRole(id), title: this.evById.get(id)?.title || id }));
 
     const r = {
-      puan, karar, kisi, neden, kapsam, gerekliSayisi: gerekli.length, destekSayisi, tuzakSayisi, cikarim,
+      puan, karar, clientReaction, kisi, neden, kapsam, gerekliSayisi: gerekli.length, destekSayisi, tuzakSayisi, cikarim,
       breakdown, evidenceRoles, hintsUsed: this.state.hintsUsed,
       mesajlar, guvenNotu, aciklama: T.explanation, zaman: T.timeline,
       secim: { suspectId, causeId, evidenceIds: [...sec], confidence: guven },

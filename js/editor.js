@@ -20,6 +20,17 @@ export function createTemplateCase() {
     lang: "tr",
     id: "yeni-vaka-" + Math.floor(100 + Math.random() * 900),
     title: "Yeni Vaka: Örnek Olay",
+    client: {
+      name: "Ayşe Demir",
+      role: "Şirket Yöneticisi",
+      emoji: "😰",
+      stakes: "Sistem durduğu için müşteri hizmeti aksıyor.",
+      deadlineLabel: "Yönetim toplantısı",
+      blindSpot: "Teknik logları okuyamıyorum.",
+      initialHunch: "Sanırım altyapı tarafında bir sorun var.",
+      openingMessage: "Lütfen kimin ve neyin sistemi durdurduğunu kanıtıyla bul.",
+      clientTips: ["Sabah toplantısında bir dağıtım konuşulmuştu."],
+    },
     brief: {
       company: "Örnek Teknoloji",
       date: "Olay günü",
