@@ -50,6 +50,7 @@ export function createStorage(backend = typeof localStorage !== "undefined" ? lo
       deductions: Array.isArray(raw.deductions) ? raw.deductions.filter((x) => typeof x === "string") : [],
       attempts: Array.isArray(raw.attempts) ? raw.attempts.slice(-200) : [],
       notes: raw.notes && typeof raw.notes === "object" ? { ...raw.notes } : {},
+      weights: raw.weights && typeof raw.weights === "object" ? { ...raw.weights } : {},
       suspectMarks: raw.suspectMarks && typeof raw.suspectMarks === "object" ? { ...raw.suspectMarks } : {},
       hintsUsed: Number.isFinite(raw.hintsUsed) ? Math.max(0, raw.hintsUsed) : 0,
       difficulty: typeof raw.difficulty === "string" ? raw.difficulty : "dedektif",

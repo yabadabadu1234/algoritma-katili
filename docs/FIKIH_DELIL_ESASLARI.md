@@ -2,7 +2,7 @@
 
 Bu belge, *"Algoritmayı Kim Öldürdü?"* oyunundaki delil sınıflandırmasının, ispat yükünün ve hüküm ölçütlerinin **İslâm fıkhı ve Mecelle-i Ahkâm-ı Adliye** esaslarına nasıl dayandırıldığını açıklar.
 
-> **Not:** Oyunun hızını ve oynanabilirliğini korumak amacıyla, fıkhî sınıflandırma oyuncu için **tek bakışta görünen rozetler** ve **rapor aşamasındaki hüküm ölçütleri** üzerinden işler; ek form veya zorunlu bekleme adımı eklenmez.
+> **Not:** Delilin fıkhî çeşidini ve ağırlığını **oyuncu (dedektif) kendisi tayin eder**; müvekkil teknik veya fıkhî tasnifi bilmediği için kartlarda önceden tür rozeti gösterilmez ve anında doğru/yanlış uyarısı verilmez. Yanlış tartılan delil raporda müvekkilin sorusu olarak geri döner. Ek zorunlu adım yoktur.
 
 ---
 

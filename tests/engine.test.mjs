@@ -105,6 +105,24 @@ ok("yalnız zannî emare ile mahkûmiyet verilmez (berâet-i zimmet asıldır)",
   assert.match(r.karar, /Beraat/);
 });
 
+ok("pano bağlantısı 3'ten azsa Hüküm Sabit verilmez (Eksik Teyit — iç çelişki yok)", () => {
+  const g = new Game(c);
+  const r = g.submit({ suspectId: "kaan", causeId: "hatali-surum", evidenceIds: ["E2", "E3", "E5", "E6"], confidence: "yüksek" });
+  assert.equal(r.karar, "Eksik Teyit — Hüküm Kesinleşmedi");
+  assert.equal(r.fiqhVerdict.beraatAsildi, false);
+  assert.ok(r.puan <= 85);
+});
+
+ok("oyuncu delili yanlış tartarsa raporda müvekkil sorusu olarak döner", () => {
+  const g = new Game(c);
+  ["mert-2", "kaan-3", "mert-3", "selin-2"].forEach((i) => g.ask(i));
+  [["E3", "E5"], ["E5", "E6"], ["E2", "E3"], ["E4", "E10"], ["E2", "E11"]].forEach(([a, b]) => g.link(a, b));
+  g.setEvidenceWeight("E11", "ikrar"); // E11 bir sohbet mesajı (sehadet), ikrar değil
+  const r = g.submit({ suspectId: "kaan", causeId: "hatali-surum", evidenceIds: ["E2", "E3", "E5", "E6", "E11"], confidence: "yüksek" });
+  assert.ok(r.fiqhVerdict.weightPenalty > 0);
+  assert.ok(r.mesajlar.some((m) => m.includes("E11") && m.includes("?")));
+});
+
 ok("yanlış şüpheli: gerekçeli geri bildirim verilir", () => {
   const r = new Game(c).submit({ suspectId: "mert", causeId: "kotu-niyet", evidenceIds: ["E4"], confidence: "orta" });
   assert.equal(r.karar, "Yanlış Tespit — Beraat Asıldır"); assert.match(r.mesajlar.join(" "), /KAPATMAYA/);

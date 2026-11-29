@@ -321,12 +321,19 @@ function cizArsiv() {
     ${liste.length ? liste.map((e) => {
       const acik = U.acik.has(e.id);
       const not = g.state.notes[e.id] || "";
-      const fc = FIQH_CLASSES[e.fiqhClass] || FIQH_CLASSES["zanni-karine"];
+      const tartim = g.state.weights?.[e.id] || "";
       return `<article class="delil ${U.yeni.has(e.id) ? "yeni" : ""} ${U.slotA === e.id ? "secili-a" : ""} ${U.slotB === e.id ? "secili-b" : ""}" draggable="true" data-delil="${esc(e.id)}">
         <button class="delil-baslik" type="button" data-ac="${esc(e.id)}" aria-expanded="${acik}">
-          <span><span class="kimlik">${esc(e.id)}</span>${highlightSearch(e.title, q)}${not ? " 📝" : ""}<span class="fiqh-rozet ${fc.strength === "zannî" ? "zanni" : ""}">${esc(fc.badge)}</span><br><span class="tur">${esc(e.type)} · ${esc(e.timestamp)}</span></span><span aria-hidden="true">${acik ? "▾" : "▸"}</span></button>
-        ${acik ? `<div class="delil-govde"><div class="kaynak-satiri">${esc(t("archive.source"))} ${esc(e.source || "—")} · <i>${esc(e.fiqhNote || fc.note)}</i></div><pre>${formatEvidenceContent(e.content, q)}</pre>
+          <span><span class="kimlik">${esc(e.id)}</span>${highlightSearch(e.title, q)}${not ? " 📝" : ""}${tartim ? " ⚖️" : ""}<br><span class="tur">${esc(e.type)} · ${esc(e.timestamp)}</span></span><span aria-hidden="true">${acik ? "▾" : "▸"}</span></button>
+        ${acik ? `<div class="delil-govde"><div class="kaynak-satiri">${esc(t("archive.source"))} ${esc(e.source || "—")}</div><pre>${formatEvidenceContent(e.content, q)}</pre>
           <div>${(e.tags || []).map((tg) => `<span class="etiket">#${esc(tg)}</span>`).join("")}</div>
+          <div class="tartim-satir">
+            <label for="w-${esc(e.id)}" class="kaynak-satiri">Bu delili nasıl tartarım?</label>
+            <select id="w-${esc(e.id)}" class="tartim-sec" data-tartim="${esc(e.id)}" aria-label="${esc(e.id)} delil tartımı">
+              <option value="">Seçilmedi (isteğe bağlı)</option>
+              ${Object.entries(FIQH_CLASSES).map(([k, v]) => `<option value="${esc(k)}" ${tartim === k ? "selected" : ""} title="${esc(v.short)}">${esc(v.label)}</option>`).join("")}
+            </select>
+          </div>
           ${flags.notes ? `<input class="not-alani" type="text" data-not="${esc(e.id)}" placeholder="${esc(t("archive.notePlaceholder"))}" value="${esc(not)}" aria-label="${esc(e.id)} notu">` : ""}
           <div class="satir" style="margin-top:8px">
             <button class="dugme ikincil kucuk" type="button" data-hizli-yuva="${esc(e.id)}">${esc(t("archive.toEmptySlot"))}</button>
@@ -463,7 +470,7 @@ function sonucGoster(r) {
   const bd = r.breakdown || {};
   d.innerHTML = `<div class="d-ic">
     <div class="d-ust"><h2 id="h-sonuc">📋 ${esc(t("report.resultTitle"))}</h2><form method="dialog"><button class="dugme ikincil kucuk">${esc(t("nav.close"))}</button></form></div>
-    <div class="muvekkil-tepki">${esc(r.clientReaction || "")}</div>
+    <div class="muvekkil-tepki">${esc(r.clientReaction || "")}${r.fiqhVerdict ? `<p class="ipucu" style="margin:6px 0 0;color:var(--metin)">${esc(r.fiqhVerdict.summary)}</p>` : ""}</div>
     <div class="satir" style="justify-content:space-between">
       <div><b>${esc(r.karar)}</b></div>
       <div class="puan" style="font-size:2rem">%${r.puan}<small style="font-size:14px;color:var(--soluk)"> ${esc(t("report.strength"))}</small></div>
@@ -475,7 +482,6 @@ function sonucGoster(r) {
       <div>${esc(t("report.supLinks"))}<b>${r.destekSayisi} / ${r.cikarim}</b></div>
       <div>${esc(t("report.decoyHints"))}<b>${r.tuzakSayisi} / ${r.hintsUsed || 0}</b></div>
     </div>
-    ${r.fiqhVerdict ? `<div class="sonuc-kutu ${r.fiqhVerdict.beraatAsildi ? "iyi" : "kotu"}">📜 <b>Fıkhî Hüküm Ölçütü:</b> ${esc(r.fiqhVerdict.summary)}</div>` : ""}
     ${(r.evidenceRoles || []).length ? `<div><b>${esc(t("report.evImpact"))}</b><br>${r.evidenceRoles.map((x) => `<span class="rol-etiket rol-${esc(x.role)}">${esc(x.id)}: ${esc(x.role)}</span>`).join("")}</div>` : ""}
     ${r.mesajlar.map((m) => `<div class="sonuc-kutu kotu">${esc(m)}</div>`).join("")}
     <div class="sonuc-kutu">⚖️ ${esc(r.guvenNotu)}</div>
@@ -687,6 +693,10 @@ function olaylariBagla() {
   document.addEventListener("change", (ev) => {
     if (ev.target.id === "v-zorluk") {
       U.game.setDifficulty(ev.target.value); kaydet(); cizVaka(); cizSorgu(); tost(`Zorluk: ${ev.target.value}`);
+    } else if (ev.target.dataset.tartim) {
+      U.game.setEvidenceWeight(ev.target.dataset.tartim, ev.target.value);
+      kaydet();
+      cizArsiv();
     }
   });
 

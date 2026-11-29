@@ -7,12 +7,12 @@ export const RED_ALANLARI = ["id", "title", "brief", "causes", "truth", "suspect
 const SAAT_BICIMI = /^\d{2}:\d{2}$/;
 
 export const FIQH_CLASSES = {
-  ikrar: { label: "İkrar", badge: "🗣️ İkrar", strength: "kat'î", note: "Kişinin kendi aleyhine beyanı; yalnız ikrar edeni bağlar." },
-  "yazili-belge": { label: "Yazılı Sicil", badge: "📜 Yazılı Sicil", strength: "kuvvetli", note: "Hileden sâlim resmî kayıt; zaman ve yetkiyle tutarlıysa muteberdir." },
-  "ehl-i-hibre": { label: "Ehl-i Hibre", badge: "🔬 Ehl-i Hibre", strength: "kuvvetli", note: "Teknik uzman/izleme tespiti; teknik vakalarda yol göstericidir." },
-  "karine-i-katia": { label: "Karîne-i Kâtıa", badge: "⚡ Kat'î Karîne", strength: "kuvvetli", note: "Şüpheye yer bırakmayan kesin emare." },
-  sehadet: { label: "Şehadet", badge: "👁️ Şehadet", strength: "teyide-muhtaç", note: "Tanık/kişi beyanı; tezkiye ve tenakuz (çelişki) denetimine tabidir." },
-  "zanni-karine": { label: "Zannî Emare", badge: "🌫️ Zannî Emare", strength: "zannî", note: "Tek başına hüküm kurdurmaz; başka kuvvetli delille teyit gerekir." },
+  ikrar: { label: "İkrar (Kendi aleyhine kabul)", short: "Kişinin kendi aleyhine açık kabulü; yalnız ikrar edeni bağlar." },
+  "yazili-belge": { label: "Resmî / Yazılı Kayıt", short: "Sistem sicili, git veya yetki kaydı; zaman ve kaynak tutarlıysa kuvvetlidir." },
+  "ehl-i-hibre": { label: "Bilirkişi / Teknik Tespit", short: "İzleme grafiği veya uzman analizi; teknik sebebi gösterir." },
+  "karine-i-katia": { label: "Güçlü Karîne / Çıkarım", short: "Başka kayıtla birleşince şüphe bırakmayan emare." },
+  sehadet: { label: "Tanık / Kişi Beyanı", short: "Bir kişinin sözlü/yazılı anlatımı; çelişki ve güvenilirlik denetimi gerekir." },
+  "zanni-karine": { label: "Zayıf İz / Kulaktan Dolma", short: "Tek başına hüküm kurdurmaz; olayla bağı zayıf veya teyide muhtaçtır." },
 };
 
 function inferFiqhClass(e, decoySet) {
@@ -61,7 +61,7 @@ export function normalizeCase(c) {
     suspects: (c.suspects || []).map((s) => ({ traits: [], emoji: "👤", ...s })),
     evidence: (c.evidence || []).map((e) => {
       const fc = inferFiqhClass(e, decoySet);
-      return { tags: [], source: "—", locked: false, fiqhClass: fc, fiqhNote: e.fiqhNote || FIQH_CLASSES[fc].note, ...e };
+      return { tags: [], source: "—", locked: false, fiqhClass: fc, ...e };
     }),
     dialogues: (c.dialogues || []).map((d) => ({ unlocks: [], requires: [], ...d })),
     deductions: (c.deductions || []).map((d) => ({ kind: "ilişki", ...d })),
@@ -153,6 +153,7 @@ export class Game {
       deductions: s ? [...s.deductions] : [],
       attempts: s ? [...s.attempts] : [],
       notes: s && s.notes ? { ...s.notes } : {},
+      weights: s && s.weights ? { ...s.weights } : {},
       suspectMarks: s && s.suspectMarks ? { ...s.suspectMarks } : {},
       hintsUsed: s && Number.isFinite(s.hintsUsed) ? s.hintsUsed : 0,
       difficulty: s && DIFFICULTIES[s.difficulty] ? s.difficulty : "dedektif",
@@ -225,6 +226,11 @@ export class Game {
     if (prev !== text) this.undoStack.push({ type: "note", targetId, prev });
     if (!text || !text.trim()) delete this.state.notes[targetId];
     else this.state.notes[targetId] = text;
+  }
+
+  setEvidenceWeight(evId, weight) {
+    if (!weight || !FIQH_CLASSES[weight]) delete this.state.weights[evId];
+    else this.state.weights[evId] = weight;
   }
 
   setSuspectMark(suspectId, mark) {
@@ -362,20 +368,52 @@ export class Game {
     puan = Math.max(0, Math.min(100, puan));
 
     const selectedEvs = [...sec].map((id) => this.evById.get(id)).filter(Boolean);
-    const strongCount = selectedEvs.filter((e) => ["ikrar", "yazili-belge", "ehl-i-hibre", "karine-i-katia"].includes(e.fiqhClass)).length;
+    const strongTypes = new Set(["ikrar", "yazili-belge", "ehl-i-hibre", "karine-i-katia"]);
+    const strongCount = selectedEvs.filter((e) => strongTypes.has(e.fiqhClass)).length;
     const weakCount = selectedEvs.filter((e) => e.fiqhClass === "zanni-karine").length;
+
+    // Oyuncunun kendi tartımını değerlendir (doğru/yanlış demeden müvekkil sorusu üretir).
+    const weightQuestions = [];
+    let weightPenalty = 0;
+    for (const e of selectedEvs) {
+      const uw = this.state.weights[e.id];
+      if (!uw) continue;
+      const uStrong = strongTypes.has(uw);
+      const rStrong = strongTypes.has(e.fiqhClass);
+      if (uw === "ikrar" && e.fiqhClass !== "ikrar") {
+        weightPenalty += 3;
+        weightQuestions.push(`${e.id} (${e.title}) belgesini "ikrar" gibi tartmışsın ama kişi kendi aleyhine açıkça kabulde bulunmuş mu? Savunma yapan birinin sözüne tek başına güvenebilir miyim?`);
+      } else if (uStrong && e.fiqhClass === "zanni-karine") {
+        weightPenalty += 4;
+        weightQuestions.push(`${e.id} (${e.title}) belgesini kuvvetli delil saymışsın ama olayla doğrudan bağı görünmüyor; toplantıda biri "bunun olayla ilgisi ne?" diye sorsa ne diyeceğiz?`);
+      } else if (uStrong && !rStrong && e.fiqhClass === "sehadet") {
+        weightPenalty += 2;
+        weightQuestions.push(`${e.id} (${e.title}) bir kişinin beyanı veya yazışması; bunu kesin sicil gibi koymuşsun ama başka bir kayıtla teyit etmeden buna güvenebilir miyim?`);
+      } else if (uw === "zanni-karine" && rStrong) {
+        weightPenalty += 2;
+        weightQuestions.push(`${e.id} (${e.title}) belgesini zayıf iz gibi işaretlemişsin ama burada somut saat ve sistem kaydı duruyor; bunu neden bu kadar düşük tarttın?`);
+      }
+    }
+    puan = Math.max(0, Math.min(100, puan - weightPenalty));
+
     const kanitYetersiz = kapsam < Math.ceil(gerekli.length / 2) || strongCount === 0;
     if (kanitYetersiz) puan = Math.min(puan, 40); // delilsiz veya yalnız zannî emareyle hüküm kurulmaz
-    const mesajlar = [];
+    const teyitEksik = cikarim < 3;
+    if (teyitEksik && !kanitYetersiz) puan = Math.min(puan, 85);
+
+    const mesajlar = [...weightQuestions];
     const vr = this.c.client?.verdictReactions || {};
     let karar;
     let clientReaction;
-    if (kisi && neden && !kanitYetersiz && kapsam === gerekli.length) {
+    if (kisi && neden && !kanitYetersiz && kapsam === gerekli.length && !teyitEksik) {
       karar = "Dosya Kanıtla Kapandı (Hüküm Sabit)";
       clientReaction = vr.solved || "Müvekkil: \"Elindeki belgelerle artık harekete geçebilirim. Teşekkür ederim.\"";
     } else if (kisi && neden && kanitYetersiz) {
       karar = "Yetersiz Beyyine — Beraat (Berâet-i Zimmet)";
       clientReaction = vr.noEvidence || "Müvekkil: \"Doğru kişiyi söylüyor olabilirsin ama belgesiz kimsenin karşısına çıkamam!\"";
+    } else if (kisi && neden && teyitEksik) {
+      karar = "Eksik Teyit — Hüküm Kesinleşmedi";
+      clientReaction = vr.partialChain || "Müvekkil: \"Belgeleri getirmişsin ama panoda bunları birbirine bağlamamışsın; kurulda hikâyeyi nasıl birleştireceğim?\"";
     } else if (kisi && neden) {
       karar = "Eksik Kanıt Zinciri (Şüphe Giderilemedi)";
       clientReaction = vr.partialChain || "Müvekkil: \"Yönün doğru ama zincirde eksik belgeler var; kurulda sorulursa açıklayamam.\"";
@@ -387,17 +425,22 @@ export class Game {
       clientReaction = vr.wrong || "Müvekkil: \"Dur bir dakika... Bu sonuca göre masum birini suçluyor olabiliriz.\"";
     }
 
+    const fiqhRationale = kanitYetersiz
+      ? "Berâet-i zimmet asıldır; tek başına zayıf emare veya eksik beyyineyle kişi aleyhine hüküm kurulamaz, şüphe giderilmeden suçlama yapılamaz."
+      : teyitEksik
+        ? "Belgeler tek tek sunulsa da aralarındaki zaman ve sebep bağlantısı panoda en az 3 teyitle kurulmadığı için hüküm kesinleşmedi."
+        : kapsam < gerekli.length
+          ? "Bazı zorunlu halkalar eksik kaldığından şüphe bütünüyle ortadan kalkmadı; zincir tamamlanmadan kesin hüküm verilemez."
+          : "İspat yükü yerine getirildi; sunulan kuvvetli kayıtlar ve panodaki teyit zinciri şüpheyi gidererek hükmü sabit kıldı.";
+
     const fiqhVerdict = {
-      beraatAsildi: kisi && !kanitYetersiz && kapsam === gerekli.length,
-      supheGiderildi: !kanitYetersiz && cikarim >= 3 && tuzakSayisi === 0,
-      teyitYeterli: cikarim >= 3,
+      beraatAsildi: kisi && !kanitYetersiz && kapsam === gerekli.length && !teyitEksik,
+      supheGiderildi: !kanitYetersiz && !teyitEksik && tuzakSayisi === 0,
+      teyitYeterli: !teyitEksik,
       strongCount,
       weakCount,
-      summary: kanitYetersiz
-        ? "Berâet-i zimmet asıldır: yalnız zannî emare veya eksik beyyine ile kişi aleyhine hüküm verilemez."
-        : cikarim < 3
-          ? "Deliller arası teyit (bağlantı) yetersiz; şüphe tamamen giderilmedi."
-          : "Beyyine müddeîye şartı sağlandı; deliller birbirini teyit ediyor ve şüphe giderildi.",
+      weightPenalty,
+      summary: fiqhRationale,
     };
 
     if (!kisi) mesajlar.push((T.wrongSuspectFeedback || {})[suspectId] || "Seçtiğin kişiyi suçlayan zorunlu bir delil zinciri yok; belgelere tekrar bak.");
@@ -435,6 +478,7 @@ export class Game {
   reset() {
     this.state.discovered = this.c.evidence.filter((e) => !e.locked).map((e) => e.id);
     this.state.asked = []; this.state.shown = {}; this.state.deductions = []; this.state.attempts = [];
+    this.state.weights = {};
     this.state.hintsUsed = 0; this.state.elapsedSec = 0; this.state.report = null;
     this.undoStack = [];
   }
