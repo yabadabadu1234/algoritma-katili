@@ -391,6 +391,14 @@ ok("Kriz 3: tanık geri çekilince yeni diyalog dalı açılır, eski ifadeye ba
   assert.equal(r.karar, "Dosya Kanıtla Kapandı (Hüküm Sabit)");
   assert.ok(r.retractionAffectedDeductions.includes("D7"));
   assert.ok(r.mesajlar.some((m) => m.includes("Tanık geri çekilmesi uyarısı")));
+
+  // Vaka 2'de de Kriz 3 geri çekilen ifadeye dayanan pano çıkarımı (FD9: F3<->F8) uyarı alır:
+  const g2 = new Game(c2);
+  g2.ask("tarik-3"); // F8 açılır
+  g2.link("F3", "F8", true, true, true); // FD9
+  g2.triggerRetraction(true);
+  assert.equal(g2.canAsk("tarik-5", true), true);
+  assert.equal(g2.deductionAffectedByRetraction(g2.deductions()[0], true), true);
 });
 
 console.log(`\n${n} sınama geçti.`);

@@ -197,14 +197,15 @@ function cizVaka() {
   const diff = DIFFICULTIES[g.state.difficulty] || DIFFICULTIES.dedektif;
   const hintsLeft = Math.max(0, diff.maxHints - g.state.hintsUsed);
 
-  const vakaKartlari = U.vakaListesi.length > 1 ? `<div class="vaka-kartlar" role="group" aria-label="${esc(t("case.select"))}">
-    ${U.vakaListesi.map((vc) => {
-      const st = stats.solvedCases?.[vc.id];
-      return `<button type="button" class="vaka-kart" data-vaka-sec="${esc(vc.id)}" aria-pressed="${vc.id === c.id}">
-        <span><b>${esc(vc.title)}</b><small>${esc(vc.client?.name || vc.brief?.company || "")} · ~${vc.estimatedMinutes || 10} dk</small></span>
-        <span>${st ? `🤝 %${st.bestScore}` : esc(t("case.newCall"))}</span>
-      </button>`;
-    }).join("")}</div>` : "";
+  const vakaKartlari = U.vakaListesi.length > 1 ? `<div class="satir" style="margin:8px 0">
+    <label for="v-secim" class="ipucu" style="margin:0">Çağrı:</label>
+    <select id="v-secim" style="flex:1;min-height:44px" aria-label="${esc(t("case.select"))}">
+      ${U.vakaListesi.map((vc) => {
+        const st = stats.solvedCases?.[vc.id];
+        return `<option value="${esc(vc.id)}" ${vc.id === c.id ? "selected" : ""}>${esc(vc.title)}${st ? ` (🤝 %${st.bestScore})` : ""}</option>`;
+      }).join("")}
+    </select>
+  </div>` : "";
 
   $("#p-vaka").innerHTML = `
     <h2 id="h-vaka">📁 ${esc(t("case.summary"))}</h2>
@@ -214,9 +215,11 @@ function cizVaka() {
       <div class="muv-ust"><span style="font-size:22px" aria-hidden="true">${esc(cl.emoji || "😰")}</span>
         <div><b>${esc(cl.name)}</b> <small class="ipucu">(${esc(cl.role)})</small></div></div>
       <div>${esc(cl.openingMessage || b.summary)}</div>
-      ${cl.stakes ? `<div class="muv-kor"><b>${esc(t("case.stakes"))}</b> ${esc(cl.stakes)}</div>` : ""}
-      ${cl.initialHunch ? `<div class="muv-kor"><b>${esc(t("case.hunch"))}</b> "${esc(cl.initialHunch)}"</div>` : ""}
-      ${cl.blindSpot ? `<div class="muv-kor"><b>${esc(t("case.blindSpot"))}</b> "${esc(cl.blindSpot)}"</div>` : ""}
+      ${(cl.stakes || cl.initialHunch || cl.blindSpot) ? `<details class="muv-detay"><summary>Müvekkilin durumu, ilk şüphesi ve sınırı</summary>
+        ${cl.stakes ? `<div class="muv-kor"><b>${esc(t("case.stakes"))}</b> ${esc(cl.stakes)}</div>` : ""}
+        ${cl.initialHunch ? `<div class="muv-kor"><b>${esc(t("case.hunch"))}</b> "${esc(cl.initialHunch)}"</div>` : ""}
+        ${cl.blindSpot ? `<div class="muv-kor"><b>${esc(t("case.blindSpot"))}</b> "${esc(cl.blindSpot)}"</div>` : ""}
+      </details>` : ""}
     </div>
     <p class="ozet">${esc(b.summary)}</p>
     <div class="hedef"><b>${esc(t("case.goal"))}</b> ${esc(b.goal)}</div>
@@ -362,13 +365,20 @@ function cizArsiv() {
       const isArch = flags.kriz2Expiry && g.state.archived.includes(e.id);
       const rem = flags.kriz2Expiry ? g.evidenceRemainingSec(e.id, flags.kriz2TtlSeconds) : null;
       const durumCls = (durum === "geçersiz" || durum === "arşivlendi") ? "durum-gecersiz" : durum === "şüpheli" ? "durum-supheli" : "durum-dogrulandi";
-      const durumTxt = durum === "geçersiz" ? "✗ Geçersiz" : durum === "arşivlendi" ? "📦 Arşivlendi / Geçersiz" : durum === "şüpheli" ? "? Şüpheli" : "✓ Doğrulandı";
+      const durumTxt = durum === "geçersiz" ? "✗ Geçersiz" : durum === "arşivlendi" ? "📦 Arşivlendi" : durum === "şüpheli" ? "? Şüpheli" : "✓ Doğrulandı";
       const peers = g.sameSourcePeers(e.id, flags.wk4SameSource);
       const retAff = g.evidenceAffectedByRetraction(e.id, flags.kriz3Retraction);
+      // Kapalı kartta kalabalığı önlemek için yalnızca kritik/eylem gerektiren tek rozet gösterilir; tüm rozetler kart açılınca görünür.
+      const kritikRozet = durum === "geçersiz" ? `<span class="durum-rozet durum-gecersiz">✗ Geçersiz</span>`
+        : isArch ? `<span class="durum-rozet durum-gecersiz">📦 Arşivlendi</span>`
+        : retAff ? `<span class="durum-rozet durum-supheli">🔄 İfade Değişti</span>`
+        : inVault ? `<span class="durum-rozet durum-dogrulandi">🔐 Kasada</span>`
+        : rem !== null && Number.isFinite(rem) ? `<span class="durum-rozet durum-supheli kalan-sure" data-ev="${esc(e.id)}">⏳ ${formatDuration(rem)}</span>`
+        : "";
       return `<article class="delil ${U.yeni.has(e.id) ? "yeni" : ""} ${U.slotA === e.id ? "secili-a" : ""} ${U.slotB === e.id ? "secili-b" : ""}" draggable="true" data-delil="${esc(e.id)}">
         <button class="delil-baslik" type="button" data-ac="${esc(e.id)}" aria-expanded="${acik}">
-          <span><span class="kimlik">${esc(e.id)}</span>${highlightSearch(e.title, q)}${not ? " 📝" : ""}${tartim ? " ⚖️" : ""}${durum ? `<span class="durum-rozet ${durumCls}">${durumTxt}</span>` : ""}${inVault ? `<span class="durum-rozet durum-dogrulandi">🔐 Kasada</span>` : ""}${rem !== null && Number.isFinite(rem) && !isArch ? `<span class="durum-rozet durum-supheli kalan-sure" data-ev="${esc(e.id)}">⏳ ${formatDuration(rem)}</span>` : ""}${peers.length ? `<span class="durum-rozet durum-supheli">⚠️ Aynı Kaynak</span>` : ""}${retAff ? `<span class="durum-rozet durum-supheli">🔄 İfade Değişti</span>` : ""}<br><span class="tur">${esc(e.type)} · ${esc(e.timestamp)}</span></span><span aria-hidden="true">${acik ? "▾" : "▸"}</span></button>
-        ${acik ? `<div class="delil-govde"><div class="kaynak-satiri">${esc(t("archive.source"))} ${esc(e.source || "—")}</div>${durum === "geçersiz" && e.crisisReason ? `<div class="sonuc-kutu kotu">⚠️ ${esc(e.crisisReason)}</div>` : ""}${isArch ? `<div class="sonuc-kutu kotu">📦 Bu belgenin geçerlilik süresi dolduğu için arşivlendi; rapor öncesi geri getirebilirsin.</div>` : ""}${peers.length ? `<div class="sonuc-kutu">⚠️ Aynı kaynak uyarısı (${esc(e.sourceId)}): Bu belge ${esc(peers.join(", "))} ile aynı kaynaktan geliyor; birbirini bağımsız doğrulamıyor.</div>` : ""}${retAff ? `<div class="sonuc-kutu">🔄 Bu belge, tanığın geri çektiği eski ifadeyle ilişkili olduğu için şüpheli / etkilenmiş durumdadır.</div>` : ""}<pre>${formatEvidenceContent(e.content, q)}</pre>
+          <span><span class="kimlik">${esc(e.id)}</span>${highlightSearch(e.title, q)}${not ? " 📝" : ""}${tartim ? " ⚖️" : ""}${kritikRozet}<br><span class="tur">${esc(e.type)} · ${esc(e.timestamp)}</span></span><span aria-hidden="true">${acik ? "▾" : "▸"}</span></button>
+        ${acik ? `<div class="delil-govde"><div class="kaynak-satiri">${esc(t("archive.source"))} ${esc(e.source || "—")}${durum ? ` <span class="durum-rozet ${durumCls}">${durumTxt}</span>` : ""}${peers.length ? ` <span class="durum-rozet durum-supheli">⚠️ Aynı Kaynak</span>` : ""}</div>${durum === "geçersiz" && e.crisisReason ? `<div class="sonuc-kutu kotu">⚠️ ${esc(e.crisisReason)}</div>` : ""}${isArch ? `<div class="sonuc-kutu kotu">📦 Bu belgenin geçerlilik süresi dolduğu için arşivlendi; rapor öncesi geri getirebilirsin.</div>` : ""}${peers.length ? `<div class="sonuc-kutu">⚠️ Aynı kaynak uyarısı (${esc(e.sourceId)}): Bu belge ${esc(peers.join(", "))} ile aynı kaynaktan geliyor; birbirini bağımsız doğrulamıyor.</div>` : ""}${retAff ? `<div class="sonuc-kutu">🔄 Bu belge, tanığın geri çektiği eski ifadeyle ilişkili olduğu için şüpheli / etkilenmiş durumdadır.</div>` : ""}<pre>${formatEvidenceContent(e.content, q)}</pre>
           <div>${(e.tags || []).map((tg) => `<span class="etiket">#${esc(tg)}</span>`).join("")}</div>
           ${flags.kriz2Expiry ? `<div class="satir" style="margin-top:8px">
             ${isArch
@@ -799,7 +809,10 @@ function olaylariBagla() {
   });
 
   document.addEventListener("change", (ev) => {
-    if (ev.target.id === "v-zorluk") {
+    if (ev.target.id === "v-secim") {
+      const c = U.vakaListesi.find((x) => x.id === ev.target.value);
+      if (c && c.id !== U.game.c.id) { oyunuBaslat(c); tost(`Vaka açıldı: ${c.title}`); }
+    } else if (ev.target.id === "v-zorluk") {
       U.game.setDifficulty(ev.target.value); kaydet(); cizVaka(); cizSorgu(); tost(`Zorluk: ${ev.target.value}`);
     } else if (ev.target.dataset.tartim) {
       U.game.setEvidenceWeight(ev.target.dataset.tartim, ev.target.value);

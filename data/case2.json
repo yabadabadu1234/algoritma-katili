@@ -238,6 +238,8 @@
     { "id": "FD7", "evidenceIds": ["F5", "F11"], "kind": "ilişki",
       "finding": "Nöbet tepkisi: DLP alarmından 5 dakika sonra Elif durumu tespit edip Tarık'a ulaşmaya çalışmış (F11)." },
     { "id": "FD8", "evidenceIds": ["F4", "F10"], "kind": "ilişki",
-      "finding": "Dış saldırı elendi: Güvenlik ekibi kaba kuvvet olmadığını doğruladı (F10); sızıntı açık kalan audit_ro anahtarından (F4)." }
+      "finding": "Dış saldırı elendi: Güvenlik ekibi kaba kuvvet olmadığını doğruladı (F10); sızıntı açık kalan audit_ro anahtarından (F4)." },
+    { "id": "FD9", "evidenceIds": ["F3", "F8"], "kind": "çelişki",
+      "finding": "Vardiya mesajı çelişkisi: Tarık 00:55'te 'audit_ro işini hallettim' demişti (F3) ama sabah 08:15 konsolunda anahtar hâlâ aktif görünüyor (F8)." }
   ]
 }
