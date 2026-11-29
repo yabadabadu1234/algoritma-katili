@@ -129,12 +129,14 @@
     },
     {
       "id": "E2", "type": "git kaydı", "title": "Hotfix: ağırlıkları hızlı düzelt", "timestamp": "07:52",
+      "sourceId": "kaynak-kaan-repo",
       "source": "BT masasından alınan git geçmişi (hotfix/weights)",
       "content": "commit a41f9c2\nYazar: kaan\nMesaj: hotfix: öneri ağırlıklarını hızlı düzelt\n\n- schema_version: 3\n+ schema_version: 2\n- embedding_dim: 128\n+ recency_weight: 0.7",
       "tags": ["git", "kaan", "yapılandırma", "şema"]
     },
     {
       "id": "E3", "type": "sistem logu", "title": "CI: hotfix staging'e birleştirildi", "timestamp": "08:05",
+      "sourceId": "kaynak-kaan-repo",
       "source": "CI/CD otomasyon kaydı",
       "content": "08:05:11 merge hotfix/weights -> staging  [OK]  (tetikleyen: kaan)\n08:05:12 not: sync-config.timer hedefi = prod, sonraki çalışma 08:42",
       "tags": ["ci", "staging", "kaan", "sync"]

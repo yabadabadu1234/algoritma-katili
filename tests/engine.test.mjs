@@ -296,4 +296,45 @@ ok("Kriz 1 (W-B1): geçersiz delil kanıt sayılmaz, bağlı çıkarım uyarıl�
   assert.ok(wrongKriz.mesajlar.some((m) => m.includes("geçersiz sayıldı")));
 });
 
+ok("W-K4: aynı kaynaktan gelen deliller tespit edilir, uyarılır ve bağımsız doğrulama sayısı hesaplanır", () => {
+  const g = new Game(c);
+  assert.ok(g.sameSourcePeers("E2", true).includes("E3"));
+  const res = g.link("E2", "E3", true, true);
+  assert.equal(res.status, "bulundu");
+  assert.equal(res.sameSourceWarning, true);
+  assert.match(res.message, /Aynı kaynak uyarısı/);
+  g.link("E3", "E5", true, true);
+  g.link("E5", "E6", true, true);
+  assert.equal(g.independentVerificationCount(true, true), 2); // D3 aynı kaynak olduğu için hariç
+  const r = g.submit({
+    suspectId: "kaan", causeId: "hatali-surum",
+    evidenceIds: ["E2", "E3", "E5", "E6"], confidence: "yüksek", kriz1Active: true, wk4Active: true,
+  });
+  assert.equal(r.independentCount, 2);
+  assert.deepEqual(r.sameSourceDeductions, ["D3"]);
+  assert.ok(r.mesajlar.some((m) => m.includes("Aynı kaynaktan")));
+});
+
+ok("W-K8: oyun ortasında güncel JSON yüklenince ilerleme korunur, düşenler bildirilir, bozuk JSON reddedilir", () => {
+  const g = new Game(c);
+  g.ask("mert-2");
+  g.link("E3", "E5");
+  g.setNote("E2", "önemli not");
+
+  // Geçersiz JSON oyunu bozmaz:
+  const bad = g.updateCaseData({ id: "bozuk" });
+  assert.equal(bad.ok, false);
+  assert.equal(g.deductions().length, 1);
+
+  // Güncel JSON: D1 ve E2 korunur, yeni açık delil E14 eklenir, olmayan soru varsa düşenlerde bildirilir:
+  const updated = JSON.parse(JSON.stringify(c));
+  updated.evidence.push({ id: "E14", type: "sistem logu", title: "Ek log", timestamp: "09:08", source: "Sistem", content: "ek", tags: ["ek"] });
+  const res = g.updateCaseData(updated);
+  assert.equal(res.ok, true);
+  assert.ok(res.addedEvidence.includes("E14"));
+  assert.equal(g.hasAsked("mert-2"), true);
+  assert.equal(g.deductions().length, 1);
+  assert.equal(g.state.notes.E2, "önemli not");
+});
+
 console.log(`\n${n} sınama geçti.`);

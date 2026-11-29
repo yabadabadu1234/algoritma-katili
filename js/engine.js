@@ -187,6 +187,27 @@ export class Game {
     return (ded.evidenceIds || []).some((id) => this.evidenceStatus(id, true) === "geçersiz");
   }
 
+  deductionSameSource(ded, wk4Active = false) {
+    if (!wk4Active || !ded || !Array.isArray(ded.evidenceIds) || ded.evidenceIds.length < 2) return null;
+    const e1 = this.evById.get(ded.evidenceIds[0]);
+    const e2 = this.evById.get(ded.evidenceIds[1]);
+    if (e1?.sourceId && e2?.sourceId && e1.sourceId === e2.sourceId) return e1.sourceId;
+    return null;
+  }
+
+  sameSourcePeers(evId, wk4Active = false) {
+    if (!wk4Active) return [];
+    const e = this.evById.get(evId);
+    if (!e?.sourceId) return [];
+    return this.visibleEvidence().filter((x) => x.id !== evId && x.sourceId === e.sourceId).map((x) => x.id);
+  }
+
+  independentVerificationCount(kriz1Active = false, wk4Active = false) {
+    const valid = this.deductions().filter((d) => !this.deductionHasInvalid(d, kriz1Active));
+    if (!wk4Active) return valid.length;
+    return valid.filter((d) => !this.deductionSameSource(d, true)).length;
+  }
+
   canAsk(dialogueId) {
     const d = this.c.dialogues.find((x) => x.id === dialogueId);
     if (!d) return false;
@@ -207,7 +228,7 @@ export class Game {
   }
 
   /* İki delili bağlamayı dener. Sonuç: bulundu / yinelendi / dayanak yok. */
-  link(a, b, kriz1Active = false) {
+  link(a, b, kriz1Active = false, wk4Active = false) {
     if (!a || !b) return { status: "eksik", message: "Önce iki delil seçmelisin." };
     if (a === b) return { status: "ayni", message: "Bir delili kendisiyle bağlayamazsın; iki ayrı delil seç." };
     if (!this.state.discovered.includes(a) || !this.state.discovered.includes(b))
@@ -222,13 +243,16 @@ export class Game {
     this.state.deductions.push(d.id);
     this.state.attempts.push({ a, b, ok: true });
     const hasInvalid = this.deductionHasInvalid(d, kriz1Active);
+    const sameSrc = this.deductionSameSource(d, wk4Active);
+    const warnings = [];
+    if (hasInvalid) warnings.push("⚠️ Uyarı: Bu bağlantı geçersiz bir delile dayanıyor.");
+    if (sameSrc) warnings.push(`⚠️ Aynı kaynak uyarısı (${sameSrc}): İki delil aynı kaynaktan geldiği için birbirini bağımsız doğrulamıyor.`);
     return {
       status: "bulundu",
       deduction: d,
       invalidWarning: hasInvalid,
-      message: hasInvalid
-        ? `⚠️ Uyarı: Bu bağlantı geçersiz bir delile dayanıyor (${d.finding})`
-        : d.finding,
+      sameSourceWarning: Boolean(sameSrc),
+      message: warnings.length ? `${warnings.join(" ")} (${d.finding})` : d.finding,
     };
   }
 
@@ -364,7 +388,7 @@ export class Game {
   }
 
   /* Nihaî rapor: tahmin, kanıt ve güven düzeyi; gerekçeli geri bildirim. */
-  submit({ suspectId, causeId, evidenceIds, confidence, kriz1Active = false }) {
+  submit({ suspectId, causeId, evidenceIds, confidence, kriz1Active = false, wk4Active = false }) {
     const T = this.c.truth;
     const W = { suspect: 30, cause: 20, required: 30, support: 10, deduction: 10, ...(this.c.scoring || {}) };
     const diff = DIFFICULTIES[this.state.difficulty] || DIFFICULTIES.dedektif;
@@ -382,7 +406,9 @@ export class Game {
     const tuzakSayisi = tuzak.filter((e) => validSec.has(e)).length;
     const allDed = this.deductions();
     const invalidDeductions = kriz1Active ? allDed.filter((d) => this.deductionHasInvalid(d, true)) : [];
+    const sameSourceDeductions = wk4Active ? allDed.filter((d) => !this.deductionHasInvalid(d, kriz1Active) && this.deductionSameSource(d, true)) : [];
     const cikarim = allDed.length - invalidDeductions.length;
+    const independentCount = this.independentVerificationCount(kriz1Active, wk4Active);
 
     const breakdown = {
       culprit: kisi ? W.suspect : 0,
@@ -489,6 +515,7 @@ export class Game {
     if (tuzakSayisi) mesajlar.push(`${tuzakSayisi} belge olayla ilgisiz (yanlış iz): bunları masaya koymak dosyanın inandırıcılığını zayıflattı.`);
     if (invalidSelected.length) mesajlar.push(`Geçersiz delil(ler) (${invalidSelected.join(", ")}) yanlış zaman damgası nedeniyle doğru kanıt sayılmadı.`);
     if (invalidDeductions.length) mesajlar.push(`Geçersiz delile dayanan ${invalidDeductions.length} pano bağlantısı (${invalidDeductions.map((d) => d.id).join(", ")}) uyarı aldı ve hükme esas alınmadı.`);
+    if (sameSourceDeductions.length) mesajlar.push(`Aynı kaynaktan gelen delil uyarısı: ${sameSourceDeductions.map((d) => d.id).join(", ")} bağlantıları aynı kaynaktan çıktığı için bağımsız doğrulama sayısında tek sayıldı (bağımsız doğrulama: ${independentCount}).`);
     if (cikarim < 3) mesajlar.push(`Panoda yalnızca ${cikarim} geçerli bağlantı kurdun; müvekkile olayın akışını göstermek için en az 3 bağlantı gerekir.`);
 
     const guven = confidence || "orta";
@@ -507,6 +534,7 @@ export class Game {
     const r = {
       puan, karar, clientReaction, fiqhVerdict, crisisExplanation,
       invalidSelected, invalidDeductions: invalidDeductions.map((d) => d.id),
+      sameSourceDeductions: sameSourceDeductions.map((d) => d.id), independentCount,
       kisi, neden, kapsam, gerekliSayisi: gerekli.length, destekSayisi, tuzakSayisi, cikarim,
       breakdown, evidenceRoles, hintsUsed: this.state.hintsUsed,
       mesajlar, guvenNotu, aciklama: T.explanation, zaman: T.timeline,
@@ -514,6 +542,91 @@ export class Game {
     };
     this.state.report = r;
     return r;
+  }
+
+  /* W-K8: Oyun ortasında güncel vaka JSON'u yükler; karşılığı olan ilerlemeyi korur, olmayanları bildirir. */
+  updateCaseData(newCaseData) {
+    const v = validateCase(newCaseData);
+    if (!v.ok) return { ok: false, errors: v.errors, warnings: v.warnings };
+    const next = normalizeCase(newCaseData);
+    const nextEvIds = new Set(next.evidence.map((e) => e.id));
+    const nextDlgIds = new Set(next.dialogues.map((d) => d.id));
+    const nextDedIds = new Set(next.deductions.map((d) => d.id));
+    const nextSuIds = new Set(next.suspects.map((s) => s.id));
+    const nextCauseIds = new Set(next.causes.map((x) => x.id));
+
+    const dropped = { evidence: [], dialogues: [], deductions: [], notes: [], weights: [], report: false };
+    const keptDisc = [];
+    for (const id of this.state.discovered) {
+      if (nextEvIds.has(id)) keptDisc.push(id);
+      else dropped.evidence.push(id);
+    }
+    const addedEvidence = [];
+    for (const e of next.evidence) {
+      if (!e.locked && !keptDisc.includes(e.id)) { keptDisc.push(e.id); addedEvidence.push(e.id); }
+    }
+
+    const keptAsked = [];
+    const keptShown = {};
+    for (const id of this.state.asked) {
+      if (nextDlgIds.has(id)) {
+        keptAsked.push(id);
+        if (this.state.shown[id] !== undefined) keptShown[id] = this.state.shown[id];
+      } else {
+        dropped.dialogues.push(id);
+      }
+    }
+
+    const keptDed = [];
+    for (const id of this.state.deductions) {
+      if (nextDedIds.has(id)) keptDed.push(id);
+      else dropped.deductions.push(id);
+    }
+
+    const keptNotes = {};
+    for (const [k, val] of Object.entries(this.state.notes || {})) {
+      if (nextEvIds.has(k)) keptNotes[k] = val;
+      else dropped.notes.push(k);
+    }
+
+    const keptWeights = {};
+    for (const [k, val] of Object.entries(this.state.weights || {})) {
+      if (nextEvIds.has(k)) keptWeights[k] = val;
+      else dropped.weights.push(k);
+    }
+
+    let keptReport = this.state.report;
+    if (keptReport && (!nextSuIds.has(keptReport.secim?.suspectId) || !nextCauseIds.has(keptReport.secim?.causeId))) {
+      keptReport = null;
+      dropped.report = true;
+    }
+
+    this.c = next;
+    this.evById = new Map(next.evidence.map((e) => [e.id, e]));
+    this.pairs = new Map(next.deductions.map((d) => [cift(...d.evidenceIds), d]));
+    this.state = {
+      ...this.state,
+      caseId: next.id,
+      discovered: keptDisc,
+      asked: keptAsked,
+      shown: keptShown,
+      deductions: keptDed,
+      notes: keptNotes,
+      weights: keptWeights,
+      report: keptReport,
+    };
+    return {
+      ok: true,
+      warnings: v.warnings,
+      addedEvidence,
+      dropped,
+      preserved: {
+        discovered: keptDisc.length,
+        asked: keptAsked.length,
+        deductions: keptDed.length,
+        notes: Object.keys(keptNotes).length,
+      },
+    };
   }
 
   reset() {

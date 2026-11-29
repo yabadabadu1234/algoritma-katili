@@ -281,10 +281,11 @@ function cizPano() {
       <button class="dugme ikincil kucuk" id="b-geri-al" type="button" ${g.undoStack.length ? "" : "disabled"}>↩️ ${esc(t("board.undo"))}</button>
     </div>
     ${sonuc}
-    <h3 style="font-size:.9375rem;margin:14px 0 4px">${esc(t("board.deductions", { count: ded.length, total: g.c.deductions.length }))}</h3>
+    <h3 style="font-size:.9375rem;margin:14px 0 4px">${esc(t("board.deductions", { count: ded.length, total: g.c.deductions.length }))}${flags.wk4SameSource ? ` · <small class="ipucu">Bağımsız doğrulama: ${g.independentVerificationCount(flags.kriz1Timestamp, true)}</small>` : ""}</h3>
     <div class="cikarimlar">${ded.length ? [...ded].reverse().map((d) => {
       const inv = g.deductionHasInvalid(d, flags.kriz1Timestamp);
-      return `<div class="cikarim ${d.kind === "çelişki" ? "celiski" : ""} ${inv ? "gecersiz-bag" : ""}"><b>${d.kind === "çelişki" ? "⚡ Tenakuz (Çelişki)" : "🔗 Teyit / Bağ"} · ${esc(d.evidenceIds.join(" ↔ "))}${inv ? " · ⚠️ Geçersiz Delil" : ""}</b>${esc(d.finding)}${inv ? `<div class="hata" style="margin-top:4px">⚠️ Uyarı: Geçersiz delile dayanan bu bağlantı hükme esas alınamaz.</div>` : ""}</div>`;
+      const sameSrc = g.deductionSameSource(d, flags.wk4SameSource);
+      return `<div class="cikarim ${d.kind === "çelişki" ? "celiski" : ""} ${inv ? "gecersiz-bag" : ""}"><b>${d.kind === "çelişki" ? "⚡ Tenakuz (Çelişki)" : "🔗 Teyit / Bağ"} · ${esc(d.evidenceIds.join(" ↔ "))}${inv ? " · ⚠️ Geçersiz Delil" : ""}${sameSrc ? " · ⚠️ Aynı Kaynak" : ""}</b>${esc(d.finding)}${inv ? `<div class="hata" style="margin-top:4px">⚠️ Uyarı: Geçersiz delile dayanan bu bağlantı hükme esas alınamaz.</div>` : ""}${sameSrc ? `<div class="uyari" style="margin-top:4px">⚠️ Aynı kaynak (${esc(sameSrc)}): Bu iki delil aynı kaynaktan geldiği için birbirini bağımsız doğrulamıyor.</div>` : ""}</div>`;
     }).join("")
       : `<div class="bos">${esc(t("board.empty"))}</div>`}</div>`;
 }
@@ -328,10 +329,11 @@ function cizArsiv() {
       const durum = flags.kriz1Timestamp ? g.evidenceStatus(e.id, true) : null;
       const durumCls = durum === "geçersiz" ? "durum-gecersiz" : durum === "şüpheli" ? "durum-supheli" : "durum-dogrulandi";
       const durumTxt = durum === "geçersiz" ? "✗ Geçersiz" : durum === "şüpheli" ? "? Şüpheli" : "✓ Doğrulandı";
+      const peers = g.sameSourcePeers(e.id, flags.wk4SameSource);
       return `<article class="delil ${U.yeni.has(e.id) ? "yeni" : ""} ${U.slotA === e.id ? "secili-a" : ""} ${U.slotB === e.id ? "secili-b" : ""}" draggable="true" data-delil="${esc(e.id)}">
         <button class="delil-baslik" type="button" data-ac="${esc(e.id)}" aria-expanded="${acik}">
-          <span><span class="kimlik">${esc(e.id)}</span>${highlightSearch(e.title, q)}${not ? " 📝" : ""}${tartim ? " ⚖️" : ""}${durum ? `<span class="durum-rozet ${durumCls}">${durumTxt}</span>` : ""}<br><span class="tur">${esc(e.type)} · ${esc(e.timestamp)}</span></span><span aria-hidden="true">${acik ? "▾" : "▸"}</span></button>
-        ${acik ? `<div class="delil-govde"><div class="kaynak-satiri">${esc(t("archive.source"))} ${esc(e.source || "—")}</div>${durum === "geçersiz" && e.crisisReason ? `<div class="sonuc-kutu kotu">⚠️ ${esc(e.crisisReason)}</div>` : ""}<pre>${formatEvidenceContent(e.content, q)}</pre>
+          <span><span class="kimlik">${esc(e.id)}</span>${highlightSearch(e.title, q)}${not ? " 📝" : ""}${tartim ? " ⚖️" : ""}${durum ? `<span class="durum-rozet ${durumCls}">${durumTxt}</span>` : ""}${peers.length ? `<span class="durum-rozet durum-supheli">⚠️ Aynı Kaynak</span>` : ""}<br><span class="tur">${esc(e.type)} · ${esc(e.timestamp)}</span></span><span aria-hidden="true">${acik ? "▾" : "▸"}</span></button>
+        ${acik ? `<div class="delil-govde"><div class="kaynak-satiri">${esc(t("archive.source"))} ${esc(e.source || "—")}</div>${durum === "geçersiz" && e.crisisReason ? `<div class="sonuc-kutu kotu">⚠️ ${esc(e.crisisReason)}</div>` : ""}${peers.length ? `<div class="sonuc-kutu">⚠️ Aynı kaynak uyarısı (${esc(e.sourceId)}): Bu belge ${esc(peers.join(", "))} ile aynı kaynaktan geliyor; birbirini bağımsız doğrulamıyor.</div>` : ""}<pre>${formatEvidenceContent(e.content, q)}</pre>
           <div>${(e.tags || []).map((tg) => `<span class="etiket">#${esc(tg)}</span>`).join("")}</div>
           <div class="tartim-satir">
             <label for="w-${esc(e.id)}" class="kaynak-satiri">Bu delili nasıl tartarım?</label>
@@ -425,9 +427,9 @@ function hizliYuvayaKoy(id) {
 }
 
 function bagla() {
-  const r = U.game.link(U.slotA, U.slotB, flags.kriz1Timestamp);
+  const r = U.game.link(U.slotA, U.slotB, flags.kriz1Timestamp, flags.wk4SameSource);
   U.sonMesaj = r;
-  if (r.status === "bulundu") { tost(r.invalidWarning ? "⚠️ Bağlantı kuruldu ama geçersiz delil uyarısı var." : "🧵 Yeni çıkarım kuruldu."); U.slotA = U.slotB = null; }
+  if (r.status === "bulundu") { tost(r.invalidWarning || r.sameSourceWarning ? "⚠️ Bağlantı kuruldu (uyarıyı kontrol et)." : "🧵 Yeni çıkarım kuruldu."); U.slotA = U.slotB = null; }
   kaydet(); hepsiniCiz();
 }
 
@@ -457,7 +459,7 @@ function raporAc() {
     if (ev.submitter && ev.submitter.value === "kapat") return;
     ev.preventDefault();
     const f = new FormData(ev.target);
-    const rr = g.submit({ suspectId: f.get("kisi"), causeId: f.get("neden"), evidenceIds: f.getAll("kanit"), confidence: f.get("guven"), kriz1Active: flags.kriz1Timestamp });
+    const rr = g.submit({ suspectId: f.get("kisi"), causeId: f.get("neden"), evidenceIds: f.getAll("kanit"), confidence: f.get("guven"), kriz1Active: flags.kriz1Timestamp, wk4Active: flags.wk4SameSource });
     stats = recordRun(stats, {
       caseId: c.id, caseTitle: c.title, report: rr, deductions: g.deductions(),
       hintsUsed: g.state.hintsUsed, difficulty: g.state.difficulty, elapsedSec: g.state.elapsedSec,
@@ -489,7 +491,7 @@ function sonucGoster(r) {
       <div>${esc(t("report.culprit"))}<b>${esc(r.kisi ? t("report.verified") : t("report.mismatch"))}</b></div>
       <div>${esc(t("report.cause"))}<b>${esc(r.neden ? t("report.verified") : t("report.mismatch"))}</b></div>
       <div>${esc(t("report.reqEv"))}<b>${r.kapsam}/${r.gerekliSayisi}</b></div>
-      <div>${esc(t("report.supLinks"))}<b>${r.destekSayisi} / ${r.cikarim}</b></div>
+      <div>${esc(t("report.supLinks"))}<b>${r.destekSayisi} / ${r.cikarim}${flags.wk4SameSource && r.independentCount !== undefined ? ` (Bağımsız: ${r.independentCount})` : ""}</b></div>
       <div>${esc(t("report.decoyHints"))}<b>${r.tuzakSayisi} / ${r.hintsUsed || 0}</b></div>
     </div>
     ${(r.evidenceRoles || []).length ? `<div><b>${esc(t("report.evImpact"))}</b><br>${r.evidenceRoles.map((x) => `<span class="rol-etiket rol-${esc(x.role)}">${esc(x.id)}: ${esc(x.role)}</span>`).join("")}</div>` : ""}
@@ -578,6 +580,8 @@ function ayarAc() {
     </div>
     <fieldset><legend>Kriz & Erişilebilirlik Anahtarları</legend>
       <label class="secenek"><input type="checkbox" id="f-kriz1" ${flags.kriz1Timestamp ? "checked" : ""}><span><b>Kriz 1 (W-B1): Yanlış zaman damgalı delil denetimi</b> (doğrulandı/şüpheli/geçersiz)</span></label>
+      <label class="secenek"><input type="checkbox" id="f-wk4" ${flags.wk4SameSource ? "checked" : ""}><span><b>W-K4: Aynı kaynaktan iki delil uyarısı</b> (bağımsız doğrulama sayısı)</span></label>
+      <label class="secenek"><input type="checkbox" id="f-wk8" ${flags.wk8MidGameReload ? "checked" : ""}><span><b>W-K8: Oyun ortasında güncel vaka JSON yükle</b> (ilerlemeyi koruyarak)</span></label>
       <label class="secenek"><input type="checkbox" id="f-timer" ${flags.timer ? "checked" : ""}><span><b>Vaka zamanlayıcısı</b> (demo testi için süre ayarlanabilir)</span></label>
       <div class="alan"><label for="f-timer-sec">Zamanlayıcı süresi (saniye, min 10)</label><input type="number" id="f-timer-sec" min="10" max="7200" value="${esc(flags.timerSeconds)}"></div>
       <label class="secenek"><input type="checkbox" id="f-hints" ${flags.hints ? "checked" : ""}><span>İpucu sistemi etkin</span></label>
@@ -598,6 +602,7 @@ function ayarAc() {
     <fieldset><legend>Vaka JSON & Yedekleme</legend>
       <input type="file" id="a-dosya" accept="application/json,.json" aria-label="Vaka JSON dosyası seç">
       <div id="a-dosya-sonuc" role="status"></div>
+      ${flags.wk8MidGameReload ? `<div class="alan" style="margin-top:8px"><label for="a-guncelle-dosya"><b>Oyun ortasında güncel vaka JSON yükle (ilerlemeyi koru)</b></label><input type="file" id="a-guncelle-dosya" accept="application/json,.json" aria-label="Güncel vaka JSON dosyası seç"><div id="a-guncelle-sonuc" role="status"></div></div>` : ""}
       <div class="satir" style="margin-top:8px">
         <button class="dugme ikincil kucuk" type="button" id="a-demo">Jüri Demo İlerlemesi Yükle</button>
         <button class="dugme ikincil kucuk" type="button" id="a-yedek-indir">Durumu Dışa Aktar</button>
@@ -630,6 +635,30 @@ function ayarAc() {
       $("#a-vaka").innerHTML = U.vakaListesi.map((c) => `<option value="${esc(c.id)}" ${j.id === c.id ? "selected" : ""}>${esc(c.title)}</option>`).join("");
     } catch (e) { s.innerHTML = `<p class="hata">Dosya okunamadı (${esc(e.message)}).</p>`; }
   });
+  $("#a-guncelle-dosya")?.addEventListener("change", async (ev) => {
+    const f = ev.target.files[0]; const s = $("#a-guncelle-sonuc"); if (!f) return;
+    try {
+      const j = JSON.parse(await f.text());
+      const res = U.game.updateCaseData(j);
+      if (!res.ok) {
+        s.innerHTML = `<p class="hata">Güncel vaka geçersiz (mevcut ilerleme korundu):</p><ul>${res.errors.map((e) => `<li class="hata">${esc(e)}</li>`).join("")}</ul>`;
+        return;
+      }
+      depo.write("ak.ozelVaka", U.game.c);
+      U.vakaListesi = U.vakaListesi.filter((c) => c.id !== U.game.c.id).concat([U.game.c]);
+      kaydet(); hepsiniCiz();
+      const dusen = [
+        res.dropped.evidence.length ? `Delil: ${res.dropped.evidence.join(", ")}` : "",
+        res.dropped.dialogues.length ? `Soru: ${res.dropped.dialogues.join(", ")}` : "",
+        res.dropped.deductions.length ? `Bağlantı: ${res.dropped.deductions.join(", ")}` : "",
+        res.dropped.report ? "Önceki rapor sıfırlandı" : "",
+      ].filter(Boolean);
+      s.innerHTML = `<p style="color:var(--iyi)">✓ İlerleme korunarak güncellendi (${res.preserved.discovered} delil, ${res.preserved.asked} soru, ${res.preserved.deductions} bağlantı korundu).</p>${dusen.length ? `<p class="uyari">⚠️ Yeni veride karşılığı kalmayanlar: ${esc(dusen.join(" · "))}</p>` : ""}`;
+      tost("🔄 Güncel vaka yüklendi; ilerleme korundu.");
+    } catch (e) {
+      s.innerHTML = `<p class="hata">Dosya okunamadı: geçerli bir JSON değil (${esc(e.message)}). Mevcut oyun korundu.</p>`;
+    }
+  });
   $("#a-ozel-sil").addEventListener("click", () => { depo.remove("ak.ozelVaka"); location.reload(); });
   $("#a-kaydet").addEventListener("click", () => {
     ayar = {
@@ -639,7 +668,9 @@ function ayarAc() {
       theme: $("#a-tema").value, font: $("#a-font").value,
     };
     flags = {
-      ...flags, aiEnabled: ayar.ai, kriz1Timestamp: $("#f-kriz1").checked, timer: $("#f-timer").checked,
+      ...flags, aiEnabled: ayar.ai, kriz1Timestamp: $("#f-kriz1").checked,
+      wk4SameSource: $("#f-wk4").checked, wk8MidGameReload: $("#f-wk8").checked,
+      timer: $("#f-timer").checked,
       timerSeconds: Math.max(10, Number($("#f-timer-sec").value) || 900),
       hints: $("#f-hints").checked, stats: $("#f-stats").checked,
       highContrast: $("#f-hc").checked, reducedMotion: $("#f-rm").checked,

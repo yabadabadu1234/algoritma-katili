@@ -12,6 +12,8 @@ export const DEFAULT_FLAGS = {
   reducedMotion: false,   // Hareketi azalt
   highContrast: false,    // Yüksek kontrast
   kriz1Timestamp: true,   // Kriz 1 (W-B1): Yanlış zaman damgalı sahte delil denetimi
+  wk4SameSource: true,    // W-K4: Aynı kaynaktan iki delil uyarısı ve bağımsız doğrulama sayısı
+  wk8MidGameReload: true, // W-K8: Oyun ortasında ilerlemeyi koruyarak yeni JSON yükleme
 };
 
 export const DIFFICULTIES = {
@@ -49,6 +51,14 @@ export function parseUrlOverrides(search = "") {
   if (p.has("kriz1")) {
     const v = p.get("kriz1").toLowerCase();
     out.flags.kriz1Timestamp = v === "1" || v === "true" || v === "on";
+  }
+  if (p.has("wk4")) {
+    const v = p.get("wk4").toLowerCase();
+    out.flags.wk4SameSource = v === "1" || v === "true" || v === "on";
+  }
+  if (p.has("wk8")) {
+    const v = p.get("wk8").toLowerCase();
+    out.flags.wk8MidGameReload = v === "1" || v === "true" || v === "on";
   }
   if (p.has("diff") && DIFFICULTIES[p.get("diff")]) out.difficulty = p.get("diff");
   if (p.has("ai")) {
