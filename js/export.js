@@ -17,6 +17,9 @@ export function reportToMarkdown(caseData, report) {
     `- **Sunulan Belgeler:** ${report.secim.evidenceIds.join(", ") || "yok"}`,
     "",
   ];
+  if (report.fiqhVerdict) {
+    lines.push("## Fıkhî Hüküm Ölçütleri (Berâet-i Zimmet & Beyyine)", `- ${report.fiqhVerdict.summary}`, "");
+  }
   if (report.clientReaction) {
     lines.push("## Müvekkilin Tepkisi", `> ${report.clientReaction}`, "");
   }
@@ -38,6 +41,7 @@ export function reportToJson(caseData, report) {
     exportedAt: new Date().toISOString(),
     dossierStrength: report.puan,
     verdict: report.karar,
+    fiqhVerdict: report.fiqhVerdict || null,
     clientReaction: report.clientReaction || null,
     breakdown: report.breakdown || null,
     selection: report.secim,

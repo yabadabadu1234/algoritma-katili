@@ -1,4 +1,4 @@
-import { Game, validateCase } from "./engine.js";
+import { FIQH_CLASSES, Game, validateCase } from "./engine.js";
 import { yenidenSoyle } from "./ai.js";
 import { DEFAULT_FLAGS, DIFFICULTIES, mergeFlags, parseUrlOverrides } from "./features.js";
 import { createStorage } from "./storage.js";
@@ -282,7 +282,7 @@ function cizPano() {
     </div>
     ${sonuc}
     <h3 style="font-size:.9375rem;margin:14px 0 4px">${esc(t("board.deductions", { count: ded.length, total: g.c.deductions.length }))}</h3>
-    <div class="cikarimlar">${ded.length ? [...ded].reverse().map((d) => `<div class="cikarim ${d.kind === "çelişki" ? "celiski" : ""}"><b>${esc(d.kind)} · ${esc(d.evidenceIds.join(" ↔ "))}</b>${esc(d.finding)}</div>`).join("")
+    <div class="cikarimlar">${ded.length ? [...ded].reverse().map((d) => `<div class="cikarim ${d.kind === "çelişki" ? "celiski" : ""}"><b>${d.kind === "çelişki" ? "⚡ Tenakuz (Çelişki)" : "🔗 Teyit / Bağ"} · ${esc(d.evidenceIds.join(" ↔ "))}</b>${esc(d.finding)}</div>`).join("")
       : `<div class="bos">${esc(t("board.empty"))}</div>`}</div>`;
 }
 
@@ -321,10 +321,11 @@ function cizArsiv() {
     ${liste.length ? liste.map((e) => {
       const acik = U.acik.has(e.id);
       const not = g.state.notes[e.id] || "";
+      const fc = FIQH_CLASSES[e.fiqhClass] || FIQH_CLASSES["zanni-karine"];
       return `<article class="delil ${U.yeni.has(e.id) ? "yeni" : ""} ${U.slotA === e.id ? "secili-a" : ""} ${U.slotB === e.id ? "secili-b" : ""}" draggable="true" data-delil="${esc(e.id)}">
         <button class="delil-baslik" type="button" data-ac="${esc(e.id)}" aria-expanded="${acik}">
-          <span><span class="kimlik">${esc(e.id)}</span>${highlightSearch(e.title, q)}${not ? " 📝" : ""}<br><span class="tur">${esc(e.type)} · ${esc(e.timestamp)}</span></span><span aria-hidden="true">${acik ? "▾" : "▸"}</span></button>
-        ${acik ? `<div class="delil-govde"><div class="kaynak-satiri">${esc(t("archive.source"))} ${esc(e.source || "—")}</div><pre>${formatEvidenceContent(e.content, q)}</pre>
+          <span><span class="kimlik">${esc(e.id)}</span>${highlightSearch(e.title, q)}${not ? " 📝" : ""}<span class="fiqh-rozet ${fc.strength === "zannî" ? "zanni" : ""}">${esc(fc.badge)}</span><br><span class="tur">${esc(e.type)} · ${esc(e.timestamp)}</span></span><span aria-hidden="true">${acik ? "▾" : "▸"}</span></button>
+        ${acik ? `<div class="delil-govde"><div class="kaynak-satiri">${esc(t("archive.source"))} ${esc(e.source || "—")} · <i>${esc(e.fiqhNote || fc.note)}</i></div><pre>${formatEvidenceContent(e.content, q)}</pre>
           <div>${(e.tags || []).map((tg) => `<span class="etiket">#${esc(tg)}</span>`).join("")}</div>
           ${flags.notes ? `<input class="not-alani" type="text" data-not="${esc(e.id)}" placeholder="${esc(t("archive.notePlaceholder"))}" value="${esc(not)}" aria-label="${esc(e.id)} notu">` : ""}
           <div class="satir" style="margin-top:8px">
@@ -474,6 +475,7 @@ function sonucGoster(r) {
       <div>${esc(t("report.supLinks"))}<b>${r.destekSayisi} / ${r.cikarim}</b></div>
       <div>${esc(t("report.decoyHints"))}<b>${r.tuzakSayisi} / ${r.hintsUsed || 0}</b></div>
     </div>
+    ${r.fiqhVerdict ? `<div class="sonuc-kutu ${r.fiqhVerdict.beraatAsildi ? "iyi" : "kotu"}">📜 <b>Fıkhî Hüküm Ölçütü:</b> ${esc(r.fiqhVerdict.summary)}</div>` : ""}
     ${(r.evidenceRoles || []).length ? `<div><b>${esc(t("report.evImpact"))}</b><br>${r.evidenceRoles.map((x) => `<span class="rol-etiket rol-${esc(x.role)}">${esc(x.id)}: ${esc(x.role)}</span>`).join("")}</div>` : ""}
     ${r.mesajlar.map((m) => `<div class="sonuc-kutu kotu">${esc(m)}</div>`).join("")}
     <div class="sonuc-kutu">⚖️ ${esc(r.guvenNotu)}</div>

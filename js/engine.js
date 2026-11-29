@@ -6,6 +6,26 @@ import { DIFFICULTIES } from "./features.js";
 export const RED_ALANLARI = ["id", "title", "brief", "causes", "truth", "suspects", "evidence", "dialogues", "deductions"];
 const SAAT_BICIMI = /^\d{2}:\d{2}$/;
 
+export const FIQH_CLASSES = {
+  ikrar: { label: "İkrar", badge: "🗣️ İkrar", strength: "kat'î", note: "Kişinin kendi aleyhine beyanı; yalnız ikrar edeni bağlar." },
+  "yazili-belge": { label: "Yazılı Sicil", badge: "📜 Yazılı Sicil", strength: "kuvvetli", note: "Hileden sâlim resmî kayıt; zaman ve yetkiyle tutarlıysa muteberdir." },
+  "ehl-i-hibre": { label: "Ehl-i Hibre", badge: "🔬 Ehl-i Hibre", strength: "kuvvetli", note: "Teknik uzman/izleme tespiti; teknik vakalarda yol göstericidir." },
+  "karine-i-katia": { label: "Karîne-i Kâtıa", badge: "⚡ Kat'î Karîne", strength: "kuvvetli", note: "Şüpheye yer bırakmayan kesin emare." },
+  sehadet: { label: "Şehadet", badge: "👁️ Şehadet", strength: "teyide-muhtaç", note: "Tanık/kişi beyanı; tezkiye ve tenakuz (çelişki) denetimine tabidir." },
+  "zanni-karine": { label: "Zannî Emare", badge: "🌫️ Zannî Emare", strength: "zannî", note: "Tek başına hüküm kurdurmaz; başka kuvvetli delille teyit gerekir." },
+};
+
+function inferFiqhClass(e, decoySet) {
+  if (e.fiqhClass && FIQH_CLASSES[e.fiqhClass]) return e.fiqhClass;
+  if (decoySet.has(e.id)) return "zanni-karine";
+  const t = String(e.type || "").toLowerCase();
+  if (t.includes("sistem") || t.includes("git")) return "yazili-belge";
+  if (t.includes("ekran")) return "ehl-i-hibre";
+  if (t.includes("e-posta") || t.includes("toplantı")) return "sehadet";
+  if (t.includes("mesaj")) return "sehadet";
+  return "zanni-karine";
+}
+
 const sirala = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 export const cift = (a, b) => [a, b].sort(sirala).join("|");
 
@@ -30,6 +50,7 @@ export function normalizeCase(c) {
     clientTips: [],
     verdictReactions: {},
   };
+  const decoySet = new Set(c.truth?.decoyEvidence || []);
   return {
     schema: c.schema ?? 1,
     lang: c.lang || "tr",
@@ -38,7 +59,10 @@ export function normalizeCase(c) {
     ...c,
     client: { ...defaultClient, ...(c.client || {}) },
     suspects: (c.suspects || []).map((s) => ({ traits: [], emoji: "👤", ...s })),
-    evidence: (c.evidence || []).map((e) => ({ tags: [], source: "—", locked: false, ...e })),
+    evidence: (c.evidence || []).map((e) => {
+      const fc = inferFiqhClass(e, decoySet);
+      return { tags: [], source: "—", locked: false, fiqhClass: fc, fiqhNote: e.fiqhNote || FIQH_CLASSES[fc].note, ...e };
+    }),
     dialogues: (c.dialogues || []).map((d) => ({ unlocks: [], requires: [], ...d })),
     deductions: (c.deductions || []).map((d) => ({ kind: "ilişki", ...d })),
     truth: {
@@ -337,28 +361,44 @@ export class Game {
     let puan = breakdown.culprit + breakdown.cause + breakdown.required + breakdown.support + breakdown.deductions + breakdown.decoyPenalty + breakdown.hintPenalty;
     puan = Math.max(0, Math.min(100, puan));
 
-    const kanitYetersiz = kapsam < Math.ceil(gerekli.length / 2);
-    if (kanitYetersiz) puan = Math.min(puan, 40); // delilsiz tahmin tam puan kazanamaz
+    const selectedEvs = [...sec].map((id) => this.evById.get(id)).filter(Boolean);
+    const strongCount = selectedEvs.filter((e) => ["ikrar", "yazili-belge", "ehl-i-hibre", "karine-i-katia"].includes(e.fiqhClass)).length;
+    const weakCount = selectedEvs.filter((e) => e.fiqhClass === "zanni-karine").length;
+    const kanitYetersiz = kapsam < Math.ceil(gerekli.length / 2) || strongCount === 0;
+    if (kanitYetersiz) puan = Math.min(puan, 40); // delilsiz veya yalnız zannî emareyle hüküm kurulmaz
     const mesajlar = [];
     const vr = this.c.client?.verdictReactions || {};
     let karar;
     let clientReaction;
     if (kisi && neden && !kanitYetersiz && kapsam === gerekli.length) {
-      karar = "Dosya Kanıtla Kapandı";
+      karar = "Dosya Kanıtla Kapandı (Hüküm Sabit)";
       clientReaction = vr.solved || "Müvekkil: \"Elindeki belgelerle artık harekete geçebilirim. Teşekkür ederim.\"";
     } else if (kisi && neden && kanitYetersiz) {
-      karar = "Dayanaksız İddia";
+      karar = "Yetersiz Beyyine — Beraat (Berâet-i Zimmet)";
       clientReaction = vr.noEvidence || "Müvekkil: \"Doğru kişiyi söylüyor olabilirsin ama belgesiz kimsenin karşısına çıkamam!\"";
     } else if (kisi && neden) {
-      karar = "Eksik Kanıt Zinciri";
+      karar = "Eksik Kanıt Zinciri (Şüphe Giderilemedi)";
       clientReaction = vr.partialChain || "Müvekkil: \"Yönün doğru ama zincirde eksik belgeler var; kurulda sorulursa açıklayamam.\"";
     } else if (kisi || neden) {
-      karar = "Kısmen Doğru Tespit";
+      karar = "Kısmen Doğru Tespit (Hüküm Kurulamadı)";
       clientReaction = vr.wrong || "Müvekkil: \"Bir kısmı oturuyor ama diğer parçalar elimizdeki kayıtlarla çelişiyor.\"";
     } else {
-      karar = "Yanlış Tespit";
+      karar = "Yanlış Tespit — Beraat Asıldır";
       clientReaction = vr.wrong || "Müvekkil: \"Dur bir dakika... Bu sonuca göre masum birini suçluyor olabiliriz.\"";
     }
+
+    const fiqhVerdict = {
+      beraatAsildi: kisi && !kanitYetersiz && kapsam === gerekli.length,
+      supheGiderildi: !kanitYetersiz && cikarim >= 3 && tuzakSayisi === 0,
+      teyitYeterli: cikarim >= 3,
+      strongCount,
+      weakCount,
+      summary: kanitYetersiz
+        ? "Berâet-i zimmet asıldır: yalnız zannî emare veya eksik beyyine ile kişi aleyhine hüküm verilemez."
+        : cikarim < 3
+          ? "Deliller arası teyit (bağlantı) yetersiz; şüphe tamamen giderilmedi."
+          : "Beyyine müddeîye şartı sağlandı; deliller birbirini teyit ediyor ve şüphe giderildi.",
+    };
 
     if (!kisi) mesajlar.push((T.wrongSuspectFeedback || {})[suspectId] || "Seçtiğin kişiyi suçlayan zorunlu bir delil zinciri yok; belgelere tekrar bak.");
     if (!neden) {
@@ -383,7 +423,7 @@ export class Game {
     const evidenceRoles = [...sec].map((id) => ({ id, role: this.evidenceRole(id), title: this.evById.get(id)?.title || id }));
 
     const r = {
-      puan, karar, clientReaction, kisi, neden, kapsam, gerekliSayisi: gerekli.length, destekSayisi, tuzakSayisi, cikarim,
+      puan, karar, clientReaction, fiqhVerdict, kisi, neden, kapsam, gerekliSayisi: gerekli.length, destekSayisi, tuzakSayisi, cikarim,
       breakdown, evidenceRoles, hintsUsed: this.state.hintsUsed,
       mesajlar, guvenNotu, aciklama: T.explanation, zaman: T.timeline,
       secim: { suspectId, causeId, evidenceIds: [...sec], confidence: guven },

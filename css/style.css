@@ -86,6 +86,8 @@ body{height:100dvh;display:flex;flex-direction:column;padding-bottom:0}
 .suphe .celiski-rozet{position:absolute;top:6px;right:6px;background:var(--kotu);color:#000;font-size:.7rem;font-weight:700;padding:1px 6px;border-radius:999px}
 .profil{background:var(--yuzey2);border-radius:10px;padding:12px;font-size:.875rem;margin-bottom:10px}
 .etiket{display:inline-block;background:var(--yuzey);border:1px solid var(--cizgi);border-radius:999px;padding:1px 9px;font-size:.75rem;margin:2px 4px 2px 0;color:var(--soluk)}
+.fiqh-rozet{display:inline-block;background:color-mix(in srgb,var(--bilgi) 16%,transparent);border:1px solid var(--bilgi);color:var(--metin);border-radius:999px;padding:1px 8px;font-size:.72rem;margin-inline-start:6px}
+.fiqh-rozet.zanni{background:color-mix(in srgb,var(--soluk) 15%,transparent);border-color:var(--cizgi);color:var(--soluk)}
 .sorular{display:grid;gap:6px;margin:8px 0}
 .soru{font:inherit;text-align:left;background:transparent;border:1px solid var(--cizgi);color:var(--metin);border-radius:8px;padding:10px 12px;cursor:pointer;min-height:44px;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .soru:hover{border-color:var(--vurgu)}
